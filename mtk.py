@@ -91,6 +91,7 @@ def add_exploit_group(parser):
     g.add_argument('--wdt', help='Set a specific watchdog addr')
     g.add_argument('--skipwdt', action='store_true', help='Skip wdt init')
     g.add_argument('--crash', action='store_true', help='Enforce crash if device is in pl mode')
+    g.add_argument('--force-continue', action='store_true', help='Continue after DA upload checksum mismatch (DANGER: may flash a corrupt image)')
     g.add_argument('--appid', help='Use app id (hexstring)')
 
 def add_gpt_group(parser):

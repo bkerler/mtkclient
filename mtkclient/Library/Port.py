@@ -179,6 +179,30 @@ class Port(metaclass=LogBase):
 
                     # Read exactly 1 echo byte (fastest)
                     echo = ep_in(1, timeout=500)
+                    if len(echo) == 1 and byte == startcmd[0] and echo[0] == 0x52:
+                        # SPFT BootRom::connect @ 0x76570 (boot_rom.cpp:114): first echo
+                        # 0x52 'R' means a boot agent (preloader/DA) is already running
+                        # and answered "R"+"EADY"; SPFT reads the 4 tail bytes, flags the
+                        # session and re-runs the handshake bytes instead of failing.
+                        tail = b""
+                        try:
+                            tail = ep_in(4, timeout=500)
+                        except Exception:
+                            pass
+                        if not self.mtk.config.preloader_running:
+                            self.mtk.config.preloader_running = True
+                            agent = (b"R" + tail).decode("ascii", "replace")
+                            self.info(f"Boot agent already running ({agent!r}) - preloader mode")
+                        # Drain any stale bytes behind "READY" so the retry reads
+                        # the fresh ACK echoes in order (SPFT re-runs the
+                        # handshake bytes against a clean buffer).
+                        while True:
+                            try:
+                                if not ep_in(maxinsize, timeout=50):
+                                    break
+                            except Exception:
+                                break
+                        break  # flush below, then retry the handshake bytes
                     if len(echo) != 1 or echo[0] != (~byte & 0xFF):
                         raise ValueError(f"Echo mismatch: got {echo!r}, expected {~byte & 0xFF:02x}")
 
@@ -192,11 +216,14 @@ class Port(metaclass=LogBase):
                 self.debug(f"Handshake attempt {attempt + 1} failed: {e}")
                 time.sleep(0.01)  # Short backoff
 
-            # Optional: flush input buffer before retry
-            try:
-                ep_in(maxinsize, timeout=50)  # Discard any stale data
-            except:
-                pass
+            # Optional: flush input buffer before retry. With a boot agent
+            # already running (preloader mode) the buffer was drained at the
+            # 0x52 'R' branch; a blind flush here would eat live ACK bytes.
+            if not self.mtk.config.preloader_running:
+                try:
+                    ep_in(maxinsize, timeout=50)  # Discard any stale data
+                except:
+                    pass
 
         self.info("Handshake failed after retries")
         return False

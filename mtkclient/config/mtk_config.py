@@ -26,6 +26,14 @@ class MtkConfig(metaclass=LogBase):
         self.auth = None
         self.cert = None
         self.is_brom = False
+        # SPFT-parity (libflash RE 2026-11-26, BootRom::connect @ 0x76570): handshake
+        # echo 0x52 'R' = boot agent (preloader/DA) already running; the security
+        # chain is then skipped (Preloader.init), mirroring
+        # "Preloader exist. skip connection verification."
+        self.preloader_running = False
+        # SPFT-parity (send_data_to @ 0x76cd0): DA upload checksum mismatch is a hard
+        # error; --force-continue restores the old warn-and-continue deliberately.
+        self.force_continue = False
         self.skipwdt = False
         self.interface = -1
         self.readsocid = False
