@@ -5,7 +5,7 @@
 #
 # SPFT V6 flash.xml package loader for mtkclient (DAXML).
 #
-# Ported from SP Flash Tool V6 (see begonia-kernel-research/
+# Ported from SP Flash Tool V6 (see local SPFT RE notes: 
 # spft-decompile-2026-11-24.md, section 5.5): V6 drives downloads through a
 # flash.xml descriptor validated by console_mode.xsd (-f flash.xml -c <op>).
 # The descriptor carries the connection setup (<connect-args>: flash-xml /

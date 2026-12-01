@@ -5,7 +5,7 @@
 #
 # MTK scatter file parser for mtkclient.
 #
-# Ported from SP Flash Tool V5/V6 (official packages, see begonia-kernel-research/
+# Ported from SP Flash Tool V5/V6 (official packages, see local SPFT RE notes: 
 # spft-decompile-2026-11-24.md, section 4.1):
 #  - text scatter: yaml_reader.cpp / ScatterFileParser@FlashToolLib.v1
 #    (DL_LoadScatter / DL_GetScatterInfo / DL_GetScatterVersion / DL_AutoLoadByScatRegionName)

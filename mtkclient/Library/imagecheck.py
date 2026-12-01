@@ -5,7 +5,7 @@
 #
 # Load-image validation for mtkclient (imageChecker port).
 #
-# Ported from SP Flash Tool V6 (see begonia-kernel-research/
+# Ported from SP Flash Tool V6 (see local SPFT RE notes: 
 # spft-decompile-2026-11-24.md, section 5.6 "imageChecker"):
 #  - imageChecker.dll / libimagechecker.1.0.0.so, called through the flash.dll
 #    export flashtool_images_checker_verify before any firmware download

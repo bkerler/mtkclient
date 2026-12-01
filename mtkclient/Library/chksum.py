@@ -5,7 +5,7 @@
 #
 # Image checksum pipeline for mtkclient.
 #
-# Ported from SP Flash Tool V5/V6 (see begonia-kernel-research/
+# Ported from SP Flash Tool V5/V6 (see local SPFT RE notes: 
 # spft-decompile-2026-11-24.md, section "Чексуммы"):
 #  - FlashtoollibEx checksum classes chksum_crc32 / chksum_add with the shared
 #    chksum_factory (.?AVchksum_crc32@@ / .?AVchksum_add@@ / chksum_factory)
