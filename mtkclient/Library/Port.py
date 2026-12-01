@@ -145,9 +145,14 @@ class Port(metaclass=LogBase):
         return False
 
     def run_handshake(self, retries=5):
-        ep_out = self.cdc.EP_OUT.write
-        ep_in = self.cdc.EP_IN.read
-        maxinsize = self.cdc.EP_IN.wMaxPacketSize
+        try:
+            ep_out = self.cdc.EP_OUT.write
+            ep_in = self.cdc.EP_IN.read
+            maxinsize = self.cdc.EP_IN.wMaxPacketSize
+        except Exception as err:
+            # Endpoints missing: device vanished between connect() and now (bootloop reset)
+            self.warning(f"Handshake setup failed (endpoints missing - device gone?): {err}")
+            return False
 
         self.cdc.set_line_coding(921600, 0, 8, 1)
         self.cdc.setcontrollinestate(rts=True)
@@ -157,7 +162,12 @@ class Port(metaclass=LogBase):
 
         brom_pids = [0x3, 0xF200, 0xD1E9, 0xD1E2, 0xD1EC, 0xD1DD]
         if self.cdc.pid not in brom_pids:
-            ep_out(b"\xa0")  # Send first byte separately if needed
+            try:
+                ep_out(b"\xa0")  # Send first byte separately if needed
+            except Exception as err:
+                # First sync write failed: device already gone (USB reset / bootloop window closed)
+                self.warning(f"Initial sync byte write failed (device gone?): {err}")
+                return False
 
         for attempt in range(retries):
             received = b""
