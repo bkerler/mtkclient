@@ -149,7 +149,7 @@ class Port(metaclass=LogBase):
             ep_out = self.cdc.EP_OUT.write
             ep_in = self.cdc.EP_IN.read
             maxinsize = self.cdc.EP_IN.wMaxPacketSize
-        except Exception as err:
+        except (OSError, AttributeError) as err:
             # Endpoints missing: device vanished between connect() and now (bootloop reset)
             self.warning(f"Handshake setup failed (endpoints missing - device gone?): {err}")
             return False
@@ -164,7 +164,7 @@ class Port(metaclass=LogBase):
         if self.cdc.pid not in brom_pids:
             try:
                 ep_out(b"\xa0")  # Send first byte separately if needed
-            except Exception as err:
+            except OSError as err:
                 # First sync write failed: device already gone (USB reset / bootloop window closed)
                 self.warning(f"Initial sync byte write failed (device gone?): {err}")
                 return False
