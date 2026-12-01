@@ -12,17 +12,11 @@
 #      qualify_host all check status < 0x1000 in libflash).
 #   3) Preloader.upload_data: device checksum mismatch is a hard failure unless
 #      config.force_continue is set (SPFT throws "DA data checksum mismatched").
-#   4) sla_keys.spft_da_key_material: n_da/d_da/e_da present as opt-in data;
-#      the pair is documented NOT to be a valid RSA private key (matches the
-#      stubbed DA branch in libsla_challenge.so itself).
 #
 # All USB interaction is mocked; no phone is required or touched.
 import unittest
-from struct import pack
 from types import SimpleNamespace
 
-from mtkclient.Library import mtk_preloader
-from mtkclient.Library.Auth import sla_keys
 from mtkclient.Library.mtk_preloader import Preloader, brom_status_ok
 from mtkclient.Library.Port import Port
 
@@ -125,6 +119,16 @@ class RunHandshakeReadyBranchTest(unittest.TestCase):
         self.assertTrue(port.run_handshake())
         ready_logs = [m for m in infos if "Boot agent already running" in str(m)]
         self.assertEqual(len(ready_logs), 1)
+
+    def test_flag_resets_at_start_of_each_handshake(self):
+        script = [b"R", b"EADY", b"", *START_ECHO]
+        port = make_port(script)
+        self.assertTrue(port.run_handshake())
+        self.assertTrue(port.mtk.config.preloader_running)
+        # Device rebooted mid-process: the next session is pure BROM again.
+        port.cdc.script = [b"\xff"] * 8
+        self.assertFalse(port.run_handshake())
+        self.assertFalse(port.mtk.config.preloader_running)
 
 
 def make_preloader(config_overrides=None):

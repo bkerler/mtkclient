@@ -145,6 +145,9 @@ class Port(metaclass=LogBase):
         return False
 
     def run_handshake(self, retries=5):
+        # Fresh decision per handshake: a previous handshake in this process may
+        # have detected preloader mode; after a device reset we are back in BROM.
+        self.mtk.config.preloader_running = False
         try:
             ep_out = self.cdc.EP_OUT.write
             ep_in = self.cdc.EP_IN.read
