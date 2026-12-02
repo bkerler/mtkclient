@@ -321,26 +321,33 @@ class DALegacy(metaclass=LogBase):
                 self.error("Didn't get a response on dram read")
                 return False
             errorval = int.from_bytes(returnval, 'big')
-            if errorval != 0xBC4:
+            if errorval not in (0xBC4, 0x0):
                 self.error(self.eh.status(errorval))
                 return False
-            else:
-                nand_id_count = unpack(">H", self.usbread(2))[0]
-                self.info("Reading dram nand info ...")
-                nand_ids = []
-                for i in range(0, nand_id_count):
-                    nand_ids.append(unpack(">H", self.usbread(2))[0])
+            if errorval == 0x0:
+                self.info("DA reported no dram nand info (0x0) - forcing EMI from preloader")
+            if True:  # forced EMI path
+                if errorval == 0xBC4:
+                    nand_id_count = unpack(">H", self.usbread(2))[0]
+                    self.info("Reading dram nand info ...")
+                    nand_ids = []
+                    for i in range(0, nand_id_count):
+                        nand_ids.append(unpack(">H", self.usbread(2))[0])
+                else:
+                    nand_ids = []
                 if self.daconfig.emi is not None:  # toDo
                     self.usbwrite(self.Cmd.ENABLE_DRAM)  # E8
                     if self.daconfig.emiver == 0:
                         self.usbwrite(pack(">I", 0xFFFFFFFF))
                     else:
                         self.usbwrite(pack(">I", self.daconfig.emiver))
+                    time.sleep(0.25)
                     ret = self.usbread(1)
+                    self.info(f"EMI response byte: {ret!r}")
                     if ret == self.Rsp.NACK:
                         self.error("EMI Config not accepted :( Make sure to provide a valid preloader.")
                         sys.exit()
-                    if ret == self.Rsp.ACK:
+                    elif ret == self.Rsp.ACK:
                         self.info(f"Sending dram info ... EMI-Version {hex(self.daconfig.emiver)}")
                         if self.daconfig.emiver in [0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15]:
                             dramlength = unpack(">I", self.usbread(0x4))[0]  # 0x000000BC
@@ -398,6 +405,10 @@ class DALegacy(metaclass=LogBase):
                             self.usbread(4)  # 00000013
                             # CJ_1
                             self.usbread(4)  # 00000010
+                    else:
+                        self.error(f"EMI Config not acknowledged (ret {bytes(ret).hex()}) "
+                                   f"- cannot configure DRAM.")
+                        return False
                 else:
                     self.error("Preloader needed due to dram config.")
                     self.mtk.port.close(reset=True)
