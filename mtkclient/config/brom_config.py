@@ -1977,7 +1977,7 @@ hwconfig = {
     0x1209: Chipconfig(
         var1=0xA,
         watchdog=0x1C007000,
-        uart=0x11002000,
+        uart=0x11001000,
         # brom_payload_addr=0x100A00,
         da_payload_addr=0x2001000,
         pl_payload_addr=0x40200000,
