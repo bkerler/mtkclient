@@ -112,7 +112,7 @@ class SerialClass(DeviceClass):
     def set_line_coding(self, baudrate=None, parity=0, databits=8, stopbits=1):
         self.device.baudrate = baudrate
         self.device.parity = parity
-        self.device.stopbbits = stopbits
+        self.device.stopbits = stopbits
         self.device.bytesize = databits
         self.debug("Linecoding set")
 
@@ -180,9 +180,6 @@ class SerialClass(DeviceClass):
             length = self.device.in_waiting
             if length == 0:
                 return b""
-        if self.xmlread:
-            if length > self.device.in_waiting:
-                length = self.device.in_waiting
         return self.usbread(resplen=length, maxtimeout=timeout)
 
     def get_device(self):
