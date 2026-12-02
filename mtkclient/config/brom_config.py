@@ -2396,7 +2396,7 @@ hwconfig = {
         da_payload_addr=0x201000,
         pl_payload_addr=0x40200000,
         # gcpu_base
-        # sej_base
+        sej_base=0x1000a000,  # hacc
         # cqdma_base
         # ap_dma_mem
         # blacklist
