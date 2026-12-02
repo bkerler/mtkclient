@@ -1125,7 +1125,7 @@ hwconfig = {
         brom_register_access=(0x98cc, 0x9a94),
         meid_addr=0x1030B0,
         misc_lock=0x10001838,
-        efuse_addr=0x11c50000,
+        efuse_addr=0x10206000,
         damode=DAmodes.LEGACY,  #
         dacode=0x6735,
         name="MT6735/T,MT8735A",
@@ -1977,7 +1977,7 @@ hwconfig = {
     0x1209: Chipconfig(
         var1=0xA,
         watchdog=0x1C007000,
-        uart=0x11002000,
+        uart=0x11001000,
         # brom_payload_addr=0x100A00,
         da_payload_addr=0x2001000,
         pl_payload_addr=0x40200000,
@@ -2396,7 +2396,7 @@ hwconfig = {
         da_payload_addr=0x201000,
         pl_payload_addr=0x40200000,
         # gcpu_base
-        # sej_base
+        sej_base=0x1000a000,  # hacc
         # cqdma_base
         # ap_dma_mem
         # blacklist
