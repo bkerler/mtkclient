@@ -161,7 +161,6 @@ class Port(metaclass=LogBase):
         self.cdc.setcontrollinestate(rts=True)
 
         startcmd = b"\xa0\x0a\x50\x05"
-        expected_echo = bytes(~b & 0xFF for b in startcmd)  # Precompute: b'\x5f\xf5\xaf\xfa'
 
         brom_pids = [0x3, 0xF200, 0xD1E9, 0xD1E2, 0xD1EC, 0xD1DD]
         if self.cdc.pid not in brom_pids:
@@ -173,7 +172,6 @@ class Port(metaclass=LogBase):
                 return False
 
         for attempt in range(retries):
-            received = b""
             try:
                 for byte in startcmd:
                     written = ep_out(bytes([byte]), timeout=500)  # Explicit timeout
@@ -206,12 +204,20 @@ class Port(metaclass=LogBase):
                             except Exception:
                                 break
                         break  # flush below, then retry the handshake bytes
-                    if len(echo) != 1 or echo[0] != (~byte & 0xFF):
-                        raise ValueError(f"Echo mismatch: got {echo!r}, expected {~byte & 0xFF:02x}")
+                    # Echo class: complement (classic UART-style BROM) or same-byte
+                    # (observed on MT6768/0e8d:0003 over USB CDC, PR #264).
+                    if len(echo) != 1 or echo[0] not in (~byte & 0xFF, byte):
+                        raise ValueError(f"Echo mismatch: got {echo!r}, expected "
+                                         f"{~byte & 0xFF:02x} or {byte:02x}")
 
-                    received += echo
-
-                if received == expected_echo:
+                else:
+                    # Loop completed all 4 bytes: the per-byte gate above is the
+                    # authoritative check — each echo must be the complement
+                    # (UART class) or the byte itself (USB CDC class, PR #264).
+                    # No aggregate expected-echo compare: it would reject valid
+                    # mixed-class echoes (#452/#433: 0xA0 instead of 0x5F on
+                    # individual bytes). A READY-branch break lands here as
+                    # "not completed" and falls through to the retry below.
                     self.info("Device detected :)")
                     return True
 

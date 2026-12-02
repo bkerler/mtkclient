@@ -82,6 +82,7 @@ def make_port(script, pid=0x0003):
 
 
 START_ECHO = [bytes([~b & 0xFF]) for b in b"\xa0\x0a\x50\x05"]
+START_ECHO_SAME = [bytes([b]) for b in b"\xa0\x0a\x50\x05"]
 
 
 class RunHandshakeReadyBranchTest(unittest.TestCase):
@@ -101,6 +102,13 @@ class RunHandshakeReadyBranchTest(unittest.TestCase):
         self.assertTrue(port.run_handshake())
         # Flush consumed exactly one item (the b"\x00" filler), then the 4 ACKs.
         self.assertEqual(len(port.cdc.script), 0)
+
+    def test_same_byte_echo_usb_class_succeeds(self):
+        # PR #264 (MT6768, 0e8d:0003): BROM over USB CDC echoes the same byte,
+        # not the UART complement. Merged from #264 into the SPFT-parity loop.
+        port = make_port(list(START_ECHO_SAME))
+        self.assertTrue(port.run_handshake())
+        self.assertFalse(port.mtk.config.preloader_running)
 
     def test_pure_mismatch_still_fails_and_sets_no_flag(self):
         port = make_port([b"\xff"] * 32)
