@@ -19,7 +19,9 @@ from mtkclient.config.brom_config import DAmodes
 from mtkclient.Library.DA.xflash.extension.xflash import XFlashExt
 from mtkclient.Library.DA.legacy.extension.legacy import LegacyExt
 from mtkclient.Library.DA.xmlflash.extension.v6 import XmlFlashExt
+from mtkclient.Library.DA.dramscan import DramScanner, DramScanResult
 from mtkclient.Library.settings import HwParam
+from mtkclient.Library.utils import getint
 
 
 class DAloader(metaclass=LogBase):
@@ -542,3 +544,48 @@ class DAloader(metaclass=LogBase):
             return self.xmlft.auth_rpmb(rpmbkey)
         self.error("Device is not in xflash/xml mode, cannot run erase rpmb cmd.")
         return False
+
+    def dramscan(self, start=None, length=None, pattern="both", chunk=None):
+        """Host-side DRAM cell test over the DA memory-access primitives.
+
+        Documented fallback for the DA-side RAM-test flows (legacy
+        MEMORY_TEST_CMD 0xFE / xml CMD:RAM-TEST) on DAs that don't implement
+        them. Re-uses the extension readmem/writemem pair - the DA protocol is
+        not duplicated - and writes only to volatile DRAM; no flash primitive
+        is involved.
+        """
+        if self.flashmode == DAmodes.XFLASH:
+            rm, wm = self.xft.readmem, self.xft.writemem
+        elif self.flashmode == DAmodes.LEGACY:
+            rm, wm = self.lft.readmem, self.lft.writemem
+        elif self.flashmode == DAmodes.XML:
+            rm, wm = self.xmlft.readmem, self.xmlft.writemem
+        else:
+            self.error("Device is not in a DA mode with memory access, cannot run dramscan.")
+            res = DramScanResult()
+            res.status = "FAIL"
+            res.message = "DA mode does not expose memory access primitives"
+            return res
+        if start in (None, ""):
+            if self.config.dram is not None:
+                start = self.config.dram.base_address
+            else:
+                start = DramScanner.DEFAULT_START
+        else:
+            start = getint(start)
+        if length in (None, ""):
+            if self.config.dram is not None:
+                length = min(DramScanner.DEFAULT_LENGTH, self.config.dram.size)
+            else:
+                length = DramScanner.DEFAULT_LENGTH
+        else:
+            length = getint(length)
+        if chunk in (None, ""):
+            chunk = DramScanner.DEFAULT_CHUNK
+        else:
+            chunk = getint(chunk)
+        scanner = DramScanner(memread=rm, memwrite=wm, info=self.info, warning=self.warning,
+                              error=self.error, pattern=pattern, chunk=chunk)
+        self.info(f"DRAM scan: start {hex(start)}, length {hex(length)}, "
+                  f"pattern {pattern}, chunk {hex(chunk)}")
+        return scanner.scan(start=start, length=length)

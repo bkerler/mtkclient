@@ -316,6 +316,21 @@ def main():
     da_unlock.add_argument('--critical', action="store_true", default=False,
                            help="Retain legacy V4 behavior by updating the dm-verity state")
 
+    da_dramscan = da_subs.add_parser("dramscan", parents=[base],
+                                     help="Host-side DRAM cell test over DA memory access "
+                                          "(fallback for the DA RAM-test)")
+    da_dramscan.add_argument('--start', type=str, default=None,
+                             help="Start address (hex), default DRAM base (0x40000000)")
+    da_dramscan.add_argument('--length', type=str, default=None,
+                             help="Length to test (hex), default first 64MB")
+    da_dramscan.add_argument('--pattern', type=str, default="both",
+                             choices=["both", "walking", "fixed"],
+                             help="Test pattern: both = fixed 0x55AA + inversion + walking-bit "
+                                  "(default), walking = walking-bit, fixed = fixed pattern "
+                                  "with inversion")
+    da_dramscan.add_argument('--chunk', type=str, default="0x1000",
+                             help="Chunk size (hex), default 0x1000")
+
     # Minimal commands
     subparsers.add_parser("devices", help=CMDS_HELP["devices"])\
         .add_argument("--filter", help="Optional Filter string")
