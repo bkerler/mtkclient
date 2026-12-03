@@ -1407,6 +1407,18 @@ class DaHandler(metaclass=LogBase):
                 length = getint(args.length)
                 filename = args.filename
                 self.da_peek(addr=addr, length=length, filename=filename)
+            elif subcmd == "dramscan":
+                # Host-side DRAM cell test over DA memread/memwrite primitives:
+                # documented fallback for the DA-side RAM-test (legacy 0xFE /
+                # xml CMD:RAM-TEST) on DAs without it. Writes are volatile
+                # DRAM only; no flash primitive is used.
+                res = mtk.daloader.dramscan(start=args.start, length=args.length,
+                                            pattern=args.pattern, chunk=args.chunk)
+                if res.status == "PASS":
+                    print(f"DRAM scan PASS: {hex(res.tested)} bytes verified in "
+                          f"{res.chunks_done} chunks.")
+                else:
+                    print(f"DRAM scan {res}")
             elif subcmd == "memdump":
                 directory = args.directory
                 if not os.path.exists(directory):
