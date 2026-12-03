@@ -197,7 +197,7 @@ class Port(metaclass=LogBase):
                         # Drain any stale bytes behind "READY" so the retry reads
                         # the fresh ACK echoes in order (SPFT re-runs the
                         # handshake bytes against a clean buffer).
-                        while True:
+                        for _ in range(64):
                             try:
                                 if not ep_in(maxinsize, timeout=50):
                                     break
