@@ -36,6 +36,17 @@ def calc_xflash_checksum(data):
     return checksum & 0xFFFFFFFF
 
 
+def brom_status_ok(status: int) -> bool:
+    """Canonical BROM status gate (SPFT libflash parity, RE 2026-11-26).
+
+    BootRom treats any status < 0x1000 as success: read_memory/write_memory
+    (@ 0x84ce0/0x849c0), jump_to (0x772c0), send_data_to (0x76cd0),
+    send_preloader_to (0x77640), get_security_config (0x78b90) and qualify_host
+    (0x7a100) all check `status < 0x1000`. The older <= 0xFF / <= 3 / == 0 gates
+    rejected intermediate codes 0x100-0xFFF that SPFT accepts."""
+    return 0 <= status < 0x1000
+
+
 class Preloader(metaclass=LogBase):
     class Rsp(Enum):
         NONE = b''
@@ -253,15 +264,21 @@ class Preloader(metaclass=LogBase):
                         self.info("SOC_ID:\t\t\t" + hexlify(socid).decode('utf-8').upper())
                         self.config.hwparam.writesetting("socid", hexlify(socid).decode('utf-8'))
 
-        if self.config.auth is not None and self.config.is_brom and self.config.target_config["daa"]:
+        # libflash security_verify_connection (0x7acf0): when the boot agent is
+        # already running (handshake answered 'READY'), the whole security chain
+        # is skipped ("Preloader exist. skip connection verification.").
+        preloader_alive = self.config.preloader_running
+        if self.config.auth is not None and self.config.is_brom and self.config.target_config["daa"] \
+                and not preloader_alive:
             if os.path.exists(self.config.auth):
                 authdata = open(self.config.auth, "rb").read()
                 self.send_auth(authdata)
             else:
                 self.error(f"Couldn't find auth file {self.config.auth}")
-        elif self.config.is_brom and self.config.target_config["daa"]:
+        elif self.config.is_brom and self.config.target_config["daa"] and not preloader_alive:
             self.warning("Auth file is required. Use --auth option.")
-        if self.config.cert is not None and self.config.is_brom and self.config.target_config["daa"]:
+        if self.config.cert is not None and self.config.is_brom and self.config.target_config["daa"] \
+                and not preloader_alive:
             if os.path.exists(self.config.cert):
                 certdata = open(self.config.cert, "rb").read()
                 self.send_root_cert(certdata)
@@ -333,7 +350,8 @@ class Preloader(metaclass=LogBase):
                     self.write16(0xA0700F00, 0x0051)
                     self.write16(0xA0700F00, 0x0041)
                     """
-        if self.config.target_config["sla"] and self.config.chipconfig.damode == DAmodes.XML:
+        if self.config.target_config["sla"] and self.config.chipconfig.damode == DAmodes.XML \
+                and not preloader_alive:
             self.handle_sla(func=None, isbrom=self.config.is_brom)
         return True
 
@@ -392,13 +410,13 @@ class Preloader(metaclass=LogBase):
             if self.echo(pack(">I", addr)):
                 ack = self.echo(pack(">I", dwords))
                 status = self.rword()
-                if ack and status <= 0xFF:
+                if ack and brom_status_ok(status):
                     if length == 32:
                         result = self.rdword(dwords, direct=direct)
                     else:
                         result = self.rword(dwords)
                     status2 = unpack(">H", self.usbread(2))[0]
-                    if status2 <= 0xFF:
+                    if brom_status_ok(status2):
                         return result
                 else:
                     self.error(self.eh.status(status))
@@ -423,15 +441,15 @@ class Preloader(metaclass=LogBase):
             if self.echo(pack(">I", addr)):
                 ack = self.echo(pack(">I", len(values)))
                 status = self.rword()
-                if status > 0xFF:
+                if not brom_status_ok(status):
                     self.error(f"Error on da_write{length}, addr {hex(addr)}, {self.eh.status(status)}")
                     return False
-                if ack and status <= 3:
+                if ack and brom_status_ok(status):
                     for val in values:
                         if not self.echo(pack(packfmt, val)):
                             break
                     status2 = self.rword()
-                    if status2 <= 0xFF:
+                    if brom_status_ok(status2):
                         return True
                     else:
                         self.error(f"Error on da_write{length}, addr {hex(addr)}, {self.eh.status(status2)}")
@@ -696,7 +714,7 @@ class Preloader(metaclass=LogBase):
                 self.info(f"\tMem write auth:\t\t{memwrite}")
                 self.info(f"\tCmd 0xC8 blocked:\t{cmd_c8}")
 
-            if status > 0xff:
+            if not brom_status_ok(status):
                 raise Exception("Get Target Config Error")
             return {"sbc": sbc, "sla": sla, "daa": daa, "epp": epp, "cert": cert,
                     "memread": memread, "memwrite": memwrite, "cmdC8": cmd_c8}
@@ -723,10 +741,10 @@ class Preloader(metaclass=LogBase):
                     # Do NOT read status after sleep !
                     time.sleep(0.1)
                 except Exception as e:
-                    self.error(f"Jump_DA No data available {str(e)} ," + hexlify(data).decode('utf-8'))
+                    self.error(f"Jump_DA No data available {str(e)} ,{hexlify(data).decode('utf-8')}")
                     self.config.set_gui_status(self.config.tr("DA Error"))
                     return False
-                if status == 0:
+                if brom_status_ok(status):
                     self.info(f"Jumping to {hex(addr)}: ok.")
                     self.config.set_gui_status(self.config.tr(f"Jumping to {hex(addr)}: ok."))
                     return True
@@ -779,7 +797,7 @@ class Preloader(metaclass=LogBase):
         if self.echo(self.Cmd.SEND_CERT.value):
             if self.echo(pack(">I", len(data))):
                 status = self.rword()
-                if 0x0 <= status <= 0xFF:
+                if brom_status_ok(status):
                     if not self.upload_data(cert, gen_chksum):
                         self.error("Error on uploading certificate.")
                         return False
@@ -797,7 +815,7 @@ class Preloader(metaclass=LogBase):
                 return False
             self.config.set_gui_status(self.config.tr("Uploading data."))
             status = self.rword()
-            if status < 0xFF:
+            if brom_status_ok(status):
                 bytestowrite = len(data)
                 pos = 0
                 maxoutsize = self.mtk.port.cdc.EP_IN.wMaxPacketSize
@@ -811,7 +829,7 @@ class Preloader(metaclass=LogBase):
                 crc = self.rword()
                 _ = crc
                 status = self.rword()
-                if 0x0 <= status <= 0xFF:
+                if brom_status_ok(status):
                     return True
             if status == 0x1D0C:
                 self.info("No auth needed.")
@@ -828,7 +846,7 @@ class Preloader(metaclass=LogBase):
                     status = self.rword()
                     if status == 0x7017:
                         return True
-                    if status > 0xFF:
+                    if not brom_status_ok(status):
                         self.error(f"Send auth error:{self.eh.status(status)}")
                         return False
                     e = key.e
@@ -843,12 +861,12 @@ class Preloader(metaclass=LogBase):
                     rlen = self.rdword()
                     if resplen == rlen:
                         status = self.rword()
-                        if status > 0xFF:
+                        if not brom_status_ok(status):
                             self.error(f"Send sla challenge response len error:{self.eh.status(status)}")
                             return False
                         self.usbwrite(response[:resplen])
                         status = self.rdword()
-                        if status < 0xFF:
+                        if brom_status_ok(status):
                             return True
                         else:
                             self.error(f"Send auth error:{self.eh.status(status)}")
@@ -966,7 +984,7 @@ class Preloader(metaclass=LogBase):
                     length = unpack(">I", self.usbread(4))[0]
                     self.mtk.config.socid = self.usbread(length)
                     status = unpack("<H", self.usbread(2))[0]
-                    if status == 0:
+                    if brom_status_ok(status):
                         return self.mtk.config.socid
                     else:
                         self.error("Error on get_socid: " + self.eh.status(status))
@@ -977,7 +995,7 @@ class Preloader(metaclass=LogBase):
                     self.mtk.config.socid = self.usbread(length)
                     status = unpack("<H", self.usbread(2))[0]
                     self.config.is_brom = False
-                    if status == 0:
+                    if brom_status_ok(status):
                         return self.mtk.config.socid
                     else:
                         self.error("Error on get_socid: " + self.eh.status(status))
@@ -1022,8 +1040,18 @@ class Preloader(metaclass=LogBase):
             if isinstance(res, tuple):
                 checksum, status = res
                 if gen_chksum != checksum and checksum != 0:
-                    self.warning("Checksum of upload doesn't match !")
-                if 0 <= status <= 0xFF:
+                    # SPFT send_data_to (0x76cd0, boot_rom.cpp ~0xff): checksum
+                    # mismatch is a hard error ("DA data checksum mismatched") -
+                    # flashing a corrupt image onwards can brick the device.
+                    # Continue only with --force-continue.
+                    if self.config.force_continue:
+                        self.warning("Checksum of upload doesn't match ! - continuing (--force-continue)")
+                    else:
+                        self.error(f"Checksum of upload doesn't match ! "
+                                   f"(0x{gen_chksum:04X} != 0x{checksum:04X}) - aborting "
+                                   f"(use --force-continue to override)")
+                        return False
+                if brom_status_ok(status):
                     return True
                 else:
                     self.error("upload_data failed with error: " + self.eh.status(status))
@@ -1114,7 +1142,7 @@ class Preloader(metaclass=LogBase):
                 self.info("Bad sla challenge :(")
                 return False
             status = 0
-        if 0 <= status <= 0xFF:
+        if brom_status_ok(status):
             if not self.upload_data(data, gen_chksum):
                 self.error("Error on uploading da data")
                 return False

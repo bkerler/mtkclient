@@ -150,6 +150,11 @@ class ArgHandler(metaclass=LogBase):
                 config.enforcecrash = args.crash
         except AttributeError:
             pass
+        try:
+            if getattr(args, "force_continue", False):
+                config.force_continue = True
+        except AttributeError:
+            pass
 
         gpt_num_part_entries = 0
         try:

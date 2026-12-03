@@ -145,22 +145,33 @@ class Port(metaclass=LogBase):
         return False
 
     def run_handshake(self, retries=5):
-        ep_out = self.cdc.EP_OUT.write
-        ep_in = self.cdc.EP_IN.read
-        maxinsize = self.cdc.EP_IN.wMaxPacketSize
+        # Fresh decision per handshake: a previous handshake in this process may
+        # have detected preloader mode; after a device reset we are back in BROM.
+        self.mtk.config.preloader_running = False
+        try:
+            ep_out = self.cdc.EP_OUT.write
+            ep_in = self.cdc.EP_IN.read
+            maxinsize = self.cdc.EP_IN.wMaxPacketSize
+        except (OSError, AttributeError) as err:
+            # Endpoints missing: device vanished between connect() and now (bootloop reset)
+            self.warning(f"Handshake setup failed (endpoints missing - device gone?): {err}")
+            return False
 
         self.cdc.set_line_coding(921600, 0, 8, 1)
         self.cdc.setcontrollinestate(rts=True)
 
         startcmd = b"\xa0\x0a\x50\x05"
-        expected_echo = bytes(~b & 0xFF for b in startcmd)  # Precompute: b'\x5f\xf5\xaf\xfa'
 
         brom_pids = [0x3, 0xF200, 0xD1E9, 0xD1E2, 0xD1EC, 0xD1DD]
         if self.cdc.pid not in brom_pids:
-            ep_out(b"\xa0")  # Send first byte separately if needed
+            try:
+                ep_out(b"\xa0")  # Send first byte separately if needed
+            except OSError as err:
+                # First sync write failed: device already gone (USB reset / bootloop window closed)
+                self.warning(f"Initial sync byte write failed (device gone?): {err}")
+                return False
 
         for attempt in range(retries):
-            received = b""
             try:
                 for byte in startcmd:
                     written = ep_out(bytes([byte]), timeout=500)  # Explicit timeout
@@ -169,12 +180,44 @@ class Port(metaclass=LogBase):
 
                     # Read exactly 1 echo byte (fastest)
                     echo = ep_in(1, timeout=500)
-                    if len(echo) != 1 or echo[0] != (~byte & 0xFF):
-                        raise ValueError(f"Echo mismatch: got {echo!r}, expected {~byte & 0xFF:02x}")
+                    if len(echo) == 1 and byte == startcmd[0] and echo[0] == 0x52:
+                        # SPFT BootRom::connect @ 0x76570 (boot_rom.cpp:114): first echo
+                        # 0x52 'R' means a boot agent (preloader/DA) is already running
+                        # and answered "R"+"EADY"; SPFT reads the 4 tail bytes, flags the
+                        # session and re-runs the handshake bytes instead of failing.
+                        tail = b""
+                        try:
+                            tail = ep_in(4, timeout=500)
+                        except Exception:
+                            pass
+                        if not self.mtk.config.preloader_running:
+                            self.mtk.config.preloader_running = True
+                            agent = (b"R" + tail).decode("ascii", "replace")
+                            self.info(f"Boot agent already running ({agent!r}) - preloader mode")
+                        # Drain any stale bytes behind "READY" so the retry reads
+                        # the fresh ACK echoes in order (SPFT re-runs the
+                        # handshake bytes against a clean buffer).
+                        for _ in range(64):
+                            try:
+                                if not ep_in(maxinsize, timeout=50):
+                                    break
+                            except Exception:
+                                break
+                        break  # flush below, then retry the handshake bytes
+                    # Echo class: complement (classic UART-style BROM) or same-byte
+                    # (observed on MT6768/0e8d:0003 over USB CDC, PR #264).
+                    if len(echo) != 1 or echo[0] not in (~byte & 0xFF, byte):
+                        raise ValueError(f"Echo mismatch: got {echo!r}, expected "
+                                         f"{~byte & 0xFF:02x} or {byte:02x}")
 
-                    received += echo
-
-                if received == expected_echo:
+                else:
+                    # Loop completed all 4 bytes: the per-byte gate above is the
+                    # authoritative check — each echo must be the complement
+                    # (UART class) or the byte itself (USB CDC class, PR #264).
+                    # No aggregate expected-echo compare: it would reject valid
+                    # mixed-class echoes (#452/#433: 0xA0 instead of 0x5F on
+                    # individual bytes). A READY-branch break lands here as
+                    # "not completed" and falls through to the retry below.
                     self.info("Device detected :)")
                     return True
 
@@ -182,11 +225,14 @@ class Port(metaclass=LogBase):
                 self.debug(f"Handshake attempt {attempt + 1} failed: {e}")
                 time.sleep(0.01)  # Short backoff
 
-            # Optional: flush input buffer before retry
-            try:
-                ep_in(maxinsize, timeout=50)  # Discard any stale data
-            except:
-                pass
+            # Optional: flush input buffer before retry. With a boot agent
+            # already running (preloader mode) the buffer was drained at the
+            # 0x52 'R' branch; a blind flush here would eat live ACK bytes.
+            if not self.mtk.config.preloader_running:
+                try:
+                    ep_in(maxinsize, timeout=50)  # Discard any stale data
+                except:
+                    pass
 
         self.info("Handshake failed after retries")
         return False

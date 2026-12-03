@@ -155,7 +155,6 @@ class ColorFormatter(logging.Formatter):
         if new_record.levelno in self.LOG_COLORS:
             pad = ""
             if new_record.name != "root":
-                print(new_record.name)
                 pad = "[LIB]: "
             # we want levelname to be in different color, so let"s modify it
             new_record.msg = "{pad}{color_begin}{msg}{color_end}".format(
