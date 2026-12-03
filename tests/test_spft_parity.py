@@ -1,7 +1,7 @@
 # Unit tests for the SPFT libflash-parity fixes (RE 2026-11-26).
 #
-# Evidence: /Volumes/Files-1/begonia-roms/spft-libflash-re-2026-11-26/
-# (Ghidra decomp of libflash.1.0.0.so / libsla_challenge.so, 163 files).
+# Evidence: local Ghidra decomp of libflash.1.0.0.so / libsla_challenge.so
+# (SPFT v6.2228 extraction, 163 files).
 #
 # Ports under test:
 #   1) Port.run_handshake: echo 0x52 'R' on the first byte = boot agent already
@@ -231,5 +231,3 @@ class CanonicalStatusThresholdTest(unittest.TestCase):
     def test_write_rejects_status_0x1000(self):
         inst = self.make_write(0x1000)
         self.assertFalse(inst.write32(0x1000, [0x1]))
-
-
