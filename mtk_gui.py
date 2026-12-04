@@ -243,6 +243,7 @@ class MainWindow(QMainWindow):
         self.readpartitionCheckboxes = None
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
+        self.ui._mainwindow = self
         self.fdialog = FDialog(self)
         self.initpixmap()
         self.Status = {}

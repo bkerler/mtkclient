@@ -2537,3 +2537,49 @@ hwconfig = {
         # loader
     ),
 }
+
+# ---------------------------------------------------------------------------
+# MT8168 BROM variant support (CA / CB stepping)
+#
+# The MT8168 BROM exists in two steppings with different internal offsets.
+# hwver 0xCB00 / 0xCB01 identifies the CB stepping, everything else is treated
+# as CA. The selection can be forced via the MTK8168_VARIANT environment
+# variable ("ca", "ca00", "ca01" / "cb", "cb00", "cb01").
+# ---------------------------------------------------------------------------
+MT8168_BROM_MAP = {}
+MT8168_HWVER_MAP = {}
+
+
+def set_mt8168_variant(chipconfig, hwver, override=None, bromver=None):
+    import os
+
+    if chipconfig is None or getattr(chipconfig, "dacode", None) != 0x8168:
+        return False
+    if override is None:
+        override = os.environ.get("MTK8168_VARIANT", "").strip().lower()
+    if override in ("ca", "ca00", "ca01"):
+        variant = "ca"
+    elif override in ("cb", "cb00", "cb01"):
+        variant = "cb"
+    elif hwver in MT8168_HWVER_MAP:
+        variant = MT8168_HWVER_MAP[hwver]
+    elif bromver is not None and bromver in MT8168_BROM_MAP:
+        variant = MT8168_BROM_MAP[bromver]
+    elif hwver in (0xCB00, 0xCB01):
+        variant = "cb"
+    else:
+        variant = "ca"
+
+    if variant == "cb":
+        chipconfig.send_ptr = ((0x103088, 0x13F44),)
+        chipconfig.cmd_handler = (0x14B5F,)
+        chipconfig.brom_register_access = ((0x14364, 0x144A4),)
+        chipconfig.loader = "m8168_b.bin"
+        chipconfig.description = "MT8168"
+    else:
+        chipconfig.send_ptr = ((0x103080, 0x13834),)
+        chipconfig.cmd_handler = (0x1436F,)
+        chipconfig.brom_register_access = ((0x13C18, 0x13D78),)
+        chipconfig.loader = "m8168_a.bin"
+        chipconfig.description = "MT8168"
+    return True

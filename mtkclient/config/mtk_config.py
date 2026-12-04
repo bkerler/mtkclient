@@ -1,7 +1,7 @@
 import os
 import logging
 from mtkclient.Library.gui_utils import LogBase
-from mtkclient.config.brom_config import Chipconfig, DAmodes, hwconfig
+from mtkclient.config.brom_config import Chipconfig, DAmodes, hwconfig, set_mt8168_variant
 
 try:
     from PySide6.QtCore import QObject
@@ -198,6 +198,7 @@ class MtkConfig(metaclass=LogBase):
         else:
             self.chipconfig = Chipconfig()
         self.default_values(hwcode)
+        set_mt8168_variant(self.chipconfig, self.hwver, bromver=getattr(self, "bromver", None))
 
     def get_watchdog_addr(self):
         wdt = self.chipconfig.watchdog

@@ -13,7 +13,7 @@ from mtkclient.Library.Auth.sla import generate_brom_sla_challenge
 from mtkclient.Library.settings import HwParam
 from mtkclient.Library.gui_utils import LogBase, logsetup, progress
 from mtkclient.Library.error import ErrorHandler
-from mtkclient.config.brom_config import DAmodes
+from mtkclient.config.brom_config import DAmodes, set_mt8168_variant
 
 USBDL_BIT_EN = 0x00000001  # 1: download bit enabled
 USBDL_BROM = 0x00000002  # 0: usbdl by brom; 1: usbdl by bootloader
@@ -229,6 +229,11 @@ class Preloader(metaclass=LogBase):
                 self.config.hw_sub_code = res[0]
                 self.config.hwver = res[1]
                 self.config.swver = res[2]
+        if self.config.hwver:
+            set_mt8168_variant(self.config.chipconfig, self.config.hwver,
+                               bromver=getattr(self.config, "bromver", None))
+        if self.config.hwcode == 0x8168:
+            self.info("设备识别完成，正在准备刷机环境...")
         if self.display:
             self.info("\tHW subcode:\t\t" + hex(self.config.hw_sub_code))
             self.info("\tHW Ver:\t\t\t" + hex(self.config.hwver))
@@ -887,6 +892,9 @@ class Preloader(metaclass=LogBase):
                 mode = 0
             else:
                 mode = 1
+        if self.config.hwcode == 0x8168 and self.config.hwver == 0xCA01 and address >= 0x100000:
+            address -= 0x100004
+            mode |= 2
         if self.mtk.port.echo(self.Cmd.brom_register_access.value):
             self.mtk.port.echo(pack(">I", mode))
             self.mtk.port.echo(pack(">I", address))
