@@ -65,6 +65,54 @@ class DaHandler(metaclass=LogBase):
     def close():
         sys.exit(0)
 
+    # 32-bit MediaTek TOPRGU watchdog bases where the WDT_MODE/WDT_SWRST sequence applies.
+    _TOPRGU_BASES = frozenset((0x10007000, 0x10003000, 0x10211000, 0x10212000))
+
+    def reboot_to_system(self, mtk=None):
+        """Reboot the target into the system from the DA, for the case where the DA shutdown is ACK'd but the
+        device does not actually reboot (notably devices entered via BROM/Kamakiri, which otherwise fall back
+        into download/preloader). Returns True if a reset was issued, False if unsupported (caller should then
+        fall back to the existing shutdown). Works in xflash (XFlashExt) and legacy (LegacyExt) via
+        writeregister; xmlflash already reboots via its own cmd_reboot."""
+        m = mtk if mtk is not None else self.mtk
+        if m is None:
+            return False
+        dal = getattr(m, "daloader", None)
+        if dal is None:
+            return False
+        ext = getattr(dal, "xft", None) or getattr(dal, "lft", None)
+        if ext is None or not hasattr(ext, "writeregister"):
+            return False
+        try:
+            base = m.config.get_watchdog_addr()[0]
+        except Exception:
+            base = 0
+        if base not in self._TOPRGU_BASES:
+            return False
+        try:
+            misc_lock = m.config.chipconfig.misc_lock
+        except Exception:
+            misc_lock = None
+        try:
+            # Prepare a normal (non-download) boot so the watchdog reset lands in the system.
+            if misc_lock:
+                ext.writeregister(misc_lock, 0xAD98)      # MISC_LOCK_KEY_MAGIC: unlock
+                ext.writeregister(misc_lock + 8, 1)       # BOOT_MISC0: watchdog-resettable
+                ext.writeregister(misc_lock, 0)           # lock
+                ext.writeregister(misc_lock - 0x20, 0)    # clear USBDL/download flag
+            # Clear the IRQ bit in WDT_MODE first; otherwise WDT_SWRST is only a partial reset and the device
+            # re-enters download instead of a cold boot (observed WDT_MODE=0x7c on MT6785).
+            ext.writeregister(base, 0x22000000)           # WDT_MODE: key 0x22, control bits 0 (IRQ cleared)
+            ext.writeregister(base + 0x14, 0x1209)        # WDT_SWRST: immediate reset
+        except Exception:
+            # The device resets mid-command, so the trailing ACK/status read may fail; that is expected.
+            pass
+        try:
+            m.port.close()
+        except Exception:
+            pass
+        return True
+
     def dump_preloader_ram(self, write_preloader_to_file: bool = False):
         try:
             data = (b"".join([pack("<I", val) for val in self.mtk.preloader.read32(0x200000, 0x10000 // 4)]))
@@ -1394,8 +1442,11 @@ class DaHandler(metaclass=LogBase):
         elif cmd == "reset":
             if os.path.exists(os.path.join(self.mtk.config.hwparam_path, ".state")):
                 os.remove(os.path.join(self.mtk.config.hwparam_path, ".state"))
-            mtk.daloader.shutdown(bootmode=0)
-            print("Reset command was sent. Disconnect usb cable to power off.")
+            if self.reboot_to_system(mtk):
+                print("Reset command was sent. Device is rebooting.")
+            else:
+                mtk.daloader.shutdown(bootmode=0)
+                print("Reset command was sent. Disconnect usb cable to power off.")
         elif cmd == "da":
             subcmd = args.subcmd
             if subcmd is None:
