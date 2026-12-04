@@ -197,6 +197,13 @@ class Ui_MainWindow(object):
 
         self.horizontalLayout_2.addWidget(self.serialportbtn)
 
+        self.rebootbtn = QPushButton(self.topPanel)
+        self.rebootbtn.setObjectName(u"rebootbtn")
+        self.rebootbtn.setMaximumSize(QSize(140, 16777215))
+        self.rebootbtn.clicked.connect(self.reboot_device)
+
+        self.horizontalLayout_2.addWidget(self.rebootbtn)
+
 
         self.verticalLayout_7.addLayout(self.horizontalLayout_2)
 
@@ -672,6 +679,47 @@ class Ui_MainWindow(object):
         QMetaObject.connectSlotsByName(MainWindow)
     # setupUi
 
+    def _do_reboot(self):
+        """执行重启：DA 已加载用 shutdown；BROM/深刷模式用 watchdog 软复位。"""
+        import time
+        mw = getattr(self, "_mainwindow", None)
+        if mw is None:
+            raise RuntimeError("主窗口不存在")
+        dev = getattr(mw, "devhandler", None)
+        dh = getattr(dev, "da_handler", None)
+        mtk = getattr(dh, "mtk", None)
+        if mtk is None:
+            raise RuntimeError("设备未连接")
+        dl = getattr(mtk, "daloader", None)
+        if dl is not None and getattr(dl, "da", None) is not None:
+            ok = dl.shutdown(bootmode=0)
+            if ok is False:
+                raise RuntimeError("DA 重启命令失败")
+            return True
+        pre = getattr(mtk, "preloader", None)
+        if pre is None:
+            raise RuntimeError("当前没有可用的 BROM / DA 连接")
+        base = int(getattr(mtk.config.chipconfig, "watchdog", 0) or 0x10007000)
+        reg = pre.read32(base, 1)[0]
+        reg = (reg & -9) | 0x22000000 | 1
+        pre.write32(base, reg)
+        for _ in range(20):
+            pre.write32(base + 20, 0x1209)
+            time.sleep(0.005)
+        return True
+
+    def reboot_device(self):
+        from PySide6.QtWidgets import QMessageBox
+        mw = getattr(self, "_mainwindow", None)
+        if mw is None:
+            return None
+        try:
+            self._do_reboot()
+            QMessageBox.information(mw, "重启设备", "重启命令已发送，设备会断开连接。")
+        except Exception as e:
+            QMessageBox.warning(mw, "重启设备", "发送失败：%s" % e)
+        return None
+
     def retranslateUi(self, MainWindow):
         MainWindow.setWindowTitle(QCoreApplication.translate("MainWindow", u"MTKClient v2.01", None))
         self.actionRead_partition_s.setText(QCoreApplication.translate("MainWindow", u"Quit", None))
@@ -700,6 +748,7 @@ class Ui_MainWindow(object):
         self.consettingsbtn.setText(QCoreApplication.translate("MainWindow", u"DA Loader", None))
         self.iotcheck.setText(QCoreApplication.translate("MainWindow", u"IoT", None))
         self.serialportbtn.setText(QCoreApplication.translate("MainWindow", u"Serial Port", None))
+        self.rebootbtn.setText(QCoreApplication.translate("MainWindow", u"重启设备", None))
         self.pic.setText("")
         self.spinner_pic.setText("")
         self.readselectallcheckbox.setText(QCoreApplication.translate("MainWindow", u"Select all partitions", None))
