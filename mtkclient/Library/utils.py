@@ -22,11 +22,18 @@ try:
 except ImportError:
     pass
 
-try:
-    sys.stdout = io.TextIOWrapper(sys.stdout.detach(), encoding='utf-8')
-    sys.stderr = io.TextIOWrapper(sys.stderr.detach(), encoding='utf-8')
-except (io.UnsupportedOperation, AttributeError):
-    pass
+# Force UTF-8 output without detaching the underlying buffer. Using
+# stream.reconfigure() keeps the existing sys.stdout/sys.stderr objects intact,
+# so wrappers installed by other tools (pytest capture, Jupyter, apps importing
+# mtkclient as a library) keep working. The old approach replaced the streams by
+# detaching their buffer, which broke those wrappers.
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if _reconfigure is not None:
+        try:
+            _reconfigure(encoding='utf-8')
+        except (io.UnsupportedOperation, ValueError, AttributeError):
+            pass
 
 
 class MTKTee:
