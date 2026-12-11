@@ -976,6 +976,8 @@ class DAXFlash(metaclass=LogBase):
             else:
                 self.mtk.daloader.patch = False
                 self.daconfig.da2 = da2[:-da2sig_len]
+            if self.config.hwcode == 0x707:
+                self.release_ddr_reserve()
             if self.mtk.preloader.send_da(da1address, da1size, da1sig_len, da1):
                 self.info("Successfully uploaded stage 1, jumping ..")
                 if self.mtk.preloader.jump_da(da1address):
@@ -1093,6 +1095,57 @@ class DAXFlash(metaclass=LogBase):
                 print("SLA Signature was accepted.")
                 return True
         return False
+
+    def release_ddr_reserve(self):
+        """
+        MT6768/MT6769 (hwcode 0x707): if the SoC was reset while "DDR reserve mode" was active
+        (for example by a kernel panic or a watchdog reset with the BROM flag set), the DRAM
+        controller stays isolated and the DRAM stays in self refresh (RGU DEBUG_CTL bits 8-10).
+        The DA's DRAM init then never returns ("DRAM setup failed") and the device only
+        recovers after the battery is disconnected.
+        Releasing the bits alone is not enough for the DA's full DRAM init, so release them like
+        the stock preloader does (key 0x59000000), then reset once more without DDR reserve
+        back into the boot ROM and restart this command there.
+        """
+        wdt_mode, wdt_swrst, debug_ctl = 0x10007000, 0x10007014, 0x10007040
+        misc_lock, rst_con, boot_misc0 = 0x1001A100, 0x1001A108, 0x1001A080
+        rd = self.mtk.preloader.read32
+        wr = self.mtk.preloader.write32
+
+        value = rd(debug_ctl)
+        if isinstance(value, (list, tuple)):
+            value = value[0]
+        self.info(f"DDR reserve: DEBUG_CTL={value:08x}")
+        if not value & 0x700:
+            return
+        if os.environ.get("MTK_DDR_RESET_DONE"):
+            self.warning("DRAM is still locked after a clean reset, trying the DA anyway")
+            return
+        self.info("DRAM is locked by DDR reserve mode, releasing it and rebooting into the boot ROM")
+        wr(wdt_mode, 0x22000004)
+        for bit in (0x400, 0x200, 0x100):
+            value = rd(debug_ctl)
+            if isinstance(value, (list, tuple)):
+                value = value[0]
+            wr(debug_ctl, (value & 0x00FFFFFF & ~bit) | 0x59000000)
+            time.sleep(0.01)
+        # the next reset waits in the boot ROM download mode for 60 s
+        wr(misc_lock, 0xAD98)
+        wr(rst_con, 1)
+        wr(misc_lock, 0)
+        wr(boot_misc0, 0x444C00F1)
+        try:
+            wr(wdt_swrst, 0x1209)
+        except Exception:
+            pass  # the chip may reset before it answers
+        try:
+            self.mtk.port.cdc.close(reset=False)
+        except Exception:
+            pass
+        time.sleep(2)
+        os.environ["MTK_DDR_RESET_DONE"] = "1"
+        sys.stdout.flush()
+        os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
 
     def upload_da(self):
         if not self.mtk.daloader.patch:
