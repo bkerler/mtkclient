@@ -608,7 +608,7 @@ class MainWindow(QMainWindow):
                 tw.update()
                 tw.setHidden(False)
             else:
-                if 'cantConnect' in phone_info:
+                if phone_info.get('cantConnect'):
                     self.ui.phoneInfoTextbox.setText(
                         QCoreApplication.translate("main", "Error initialising. Did you install the drivers?"))
                 self.spinnerAnim.start()
