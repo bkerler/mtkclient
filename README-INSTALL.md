@@ -17,11 +17,12 @@ git clone https://github.com/bkerler/mtkclient --recursive
 
 #### For Debian/Ubuntu (here assuming fresh install)
 
-#### Install pyenv
+**1. Install pyenv**
 ```shell
 curl https://pyenv.run | bash
 ```
-2. Follow the instructions and add
+
+**2. Follow the instructions and add**
 ```shell
 export PYENV_ROOT="$HOME/.pyenv"
 [[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
@@ -30,14 +31,24 @@ eval "$(pyenv init -)"
 to ~/.profile and ~/.bashrc
 for example using nano ~/.profile, paste at the end, then ctrl-o, enter, ctrl-x
 
-3. Add this line eval "$(pyenv virtualenv-init -)" to the end of ~/.bashrc
+**3. Install other dependencies**
 ```shell
 sudo apt install libbz2-dev liblz4-dev liblzma-dev python3-tk tk-dev libssl-dev libsqlite3-dev libreadline-dev libffi-dev -y
+```
+
+**4. Add this line to the end of your shell file (e.g.: ~/.bashrc, ~/.zshrc)**
+```shell
+eval "$(pyenv virtualenv-init -)"
+```
+
+**5. Copy udev rules and activate them**
+```shell
 sudo cp mtkclient/Setup/Linux/*.rules /etc/udev/rules.d/
 sudo udevadm control -R && sudo udevadm trigger && cd ..
 sudo usermod -aG dialout $USER && sudo usermod -aG plugdev $USER
 ```
-Reboot the PC, then :
+
+**6. Reboot the PC, then :**
 ```shell
 pyenv install 3.13
 pyenv global 3.13
