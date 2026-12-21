@@ -747,6 +747,13 @@ class DAXFlash(metaclass=LogBase):
                             raise IOError("USB read failure")
                         chunk_buffer.extend(data)
                         remaining -= len(data)
+                    if slength and max_usb_packet and slength % max_usb_packet == 0:
+                        # The DA ends a transfer that is a multiple of the packet size with a
+                        # zero-length packet and won't accept the ack until it has been read.
+                        try:
+                            self.mtk.port.cdc.EP_IN.read(max_usb_packet, timeout=100)
+                        except Exception:
+                            pass
                     if slength > 4:
                         if filename:
                             rq.put(bytes(chunk_buffer))
