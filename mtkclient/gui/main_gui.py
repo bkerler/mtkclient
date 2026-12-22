@@ -471,6 +471,11 @@ class Ui_MainWindow(object):
 
         self.verticalLayout_2.addItem(self.verticalSpacer)
 
+        self.storagehealthbtn = QPushButton(self.tab)
+        self.storagehealthbtn.setObjectName(u"storagehealthbtn")
+
+        self.verticalLayout_2.addWidget(self.storagehealthbtn)
+
 
         self.gridLayout_4.addLayout(self.verticalLayout_2, 0, 0, 2, 1)
 
@@ -719,6 +724,7 @@ class Ui_MainWindow(object):
         self.readpreloaderbtn.setText(QCoreApplication.translate("MainWindow", u"Read preloader", None))
         self.readboot2btn.setText(QCoreApplication.translate("MainWindow", u"Read boot2", None))
         self.readrpmbbtn.setText(QCoreApplication.translate("MainWindow", u"Read RPMB", None))
+        self.storagehealthbtn.setText(QCoreApplication.translate("MainWindow", u"Check storage health", None))
         self.writeflashbtn.setText(QCoreApplication.translate("MainWindow", u"Write flash", None))
         self.writepreloaderbtn.setText(QCoreApplication.translate("MainWindow", u"Write preloader", None))
         self.writeboot2btn.setText(QCoreApplication.translate("MainWindow", u"Write boot2", None))

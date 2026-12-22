@@ -607,8 +607,8 @@ class DAXFlash(metaclass=LogBase):
     def get_da_stor_life_check(self):
         res = self.send_devctrl(self.cmd.DA_STOR_LIFE_CYCLE_CHECK)
         if res != b"":
-            return unpack("<I", res)[0]
-        return 0
+            return unpack("<I", res[:4])[0]
+        return None
 
     def get_partition_table_category(self):
         res = self.send_devctrl(self.cmd.GET_PARTITION_TBL_CATA)

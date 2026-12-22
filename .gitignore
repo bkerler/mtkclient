@@ -14,3 +14,6 @@ DA_*.bin
 # Pyinstaller stuff
 build
 dist
+
+.state
+hwparam.json

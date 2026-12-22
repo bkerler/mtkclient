@@ -23,7 +23,7 @@ from mtkclient.config.mtk_config import MtkConfig
 from mtkclient.gui.readFlashPartitions import ReadFlashWindow
 from mtkclient.gui.writeFlashPartitions import WriteFlashWindow
 from mtkclient.gui.eraseFlashPartitions import EraseFlashWindow
-from mtkclient.gui.toolsMenu import generateKeysMenu, UnlockMenu
+from mtkclient.gui.toolsMenu import generateKeysMenu, StorageHealthMenu, UnlockMenu
 from mtkclient.gui.toolkit import asyncThread, trap_exc_during_debug, convert_size, CheckBox, FDialog, TimeEstim
 from mtkclient.config.payloads import PathConfig
 from mtkclient.gui.main_gui import Ui_MainWindow
@@ -361,6 +361,7 @@ class MainWindow(QMainWindow):
         self.ui.readboot2btn.setEnabled(True)
         self.ui.readrpmbbtn.setEnabled(True)
         self.ui.readflashbtn.setEnabled(True)
+        self.ui.storagehealthbtn.setEnabled(True)
 
         self.ui.writepartbtn.setEnabled(True)
         self.ui.writeflashbtn.setEnabled(True)
@@ -397,6 +398,10 @@ class MainWindow(QMainWindow):
         self.ui.readflashbtn.clicked.connect(lambda: self.readflash.dumpFlash("user"))
         self.ui.readrpmbbtn.clicked.connect(lambda: self.readflash.dumpFlash("rpmb"))
         self.ui.readboot2btn.clicked.connect(lambda: self.readflash.dumpFlash("boot2"))
+        self.storagehealth = StorageHealthMenu(self, self.devhandler.da_handler, self.sendToLog)
+        self.storagehealth.enableButtonsSignal.connect(self.enablebuttons)
+        self.storagehealth.disableButtonsSignal.connect(self.disablebuttons)
+        self.ui.storagehealthbtn.clicked.connect(self.storagehealth.checkStorageHealth)
 
     def initkeys(self):
         self.genkeys = generateKeysMenu(self.ui, self, self.devhandler.da_handler, self.sendToLog)
@@ -443,6 +448,7 @@ class MainWindow(QMainWindow):
         self.ui.readboot2btn.setEnabled(False)
         self.ui.readrpmbbtn.setEnabled(False)
         self.ui.readflashbtn.setEnabled(False)
+        self.ui.storagehealthbtn.setEnabled(False)
 
         self.ui.writeflashbtn.setEnabled(False)
         self.ui.writepartbtn.setEnabled(False)
@@ -465,6 +471,7 @@ class MainWindow(QMainWindow):
         self.ui.readboot2btn.setEnabled(True)
         self.ui.readrpmbbtn.setEnabled(True)
         self.ui.readflashbtn.setEnabled(True)
+        self.ui.storagehealthbtn.setEnabled(True)
 
         self.ui.writeflashbtn.setEnabled(True)
         self.ui.writepartbtn.setEnabled(True)

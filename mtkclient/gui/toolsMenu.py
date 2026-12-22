@@ -1,5 +1,5 @@
 from PySide6.QtCore import Slot, QObject, Signal
-from PySide6.QtWidgets import QTableWidgetItem
+from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
 from mtkclient.gui.toolkit import trap_exc_during_debug, asyncThread, FDialog
 from mtkclient.Library.DA.mtk_da_handler import DaHandler
 import os
@@ -46,6 +46,43 @@ class UnlockMenu(QObject):
         self.parent.Status["result"] = self.mtkClass.daloader.seccfg(parameters[0])
         self.parent.Status["done"] = True
         self.sendUpdateSignal.emit()
+
+
+class StorageHealthMenu(QObject):
+    enableButtonsSignal = Signal()
+    disableButtonsSignal = Signal()
+
+    def __init__(self, parent, da_handler: DaHandler, sendToLog):
+        super(StorageHealthMenu, self).__init__(parent)
+        self.parent = parent
+        self.da_handler = da_handler
+        self.sendToLog = sendToLog
+
+    @Slot()
+    def checkStorageHealth(self):
+        self.disableButtonsSignal.emit()
+        thread = asyncThread(self, 0, self.checkStorageHealthAsync, [])
+        thread.sendToLogSignal.connect(self.sendToLog)
+        thread.sendUpdateSignal.connect(self.updateStorageHealth)
+        thread.start()
+
+    def checkStorageHealthAsync(self, toolkit, parameters):
+        available = False
+        warning = True
+        report = "Storage health check failed."
+        try:
+            available, report, warning = self.da_handler.mtk.daloader.storage_health_report()
+        except Exception as error:
+            report = f"Storage health check failed: {error}"
+            toolkit.sendToLogSignal.emit(report)
+        finally:
+            toolkit.sendUpdateSignal.emit({"available": available, "warning": warning, "report": report})
+
+    @Slot(dict)
+    def updateStorageHealth(self, result):
+        message_box = QMessageBox.warning if result["warning"] or not result["available"] else QMessageBox.information
+        message_box(self.parent, self.tr("Storage Health"), result["report"])
+        self.enableButtonsSignal.emit()
 
 
 class generateKeysMenu(QObject):

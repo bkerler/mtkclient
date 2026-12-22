@@ -330,6 +330,13 @@ class XFlashExt(metaclass=LogBase):
         if register_readwrite:
             da2patched[register_readwrite:register_readwrite + 4] = int.to_bytes(0, 4, 'little')
             self.info("Register read/write not allowed patched")
+        # The stock eMMC life cycle check only reports pass/fail
+        # Make it return the EXT_CSD values as status 0x5A(life_b)(life_a)(pre_eol)
+        # ldr r4,[sp,#0x60]; bic; orr; b epilogue
+        life_check = da2patched.find(bytes.fromhex("9df86010032912d09df86120092a0ed89df86230092b0ad8"))
+        if life_check != -1:
+            da2patched[life_check:life_check + 12] = bytes.fromhex("189c24f07f4444f0b44413e0")
+            self.info("Storage life cycle check patched to report wear values")
         # Patch write not allowed
         # open("da2.bin","wb").write(da2patched)
         idx = 0

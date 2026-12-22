@@ -254,6 +254,7 @@ def main():
     da_peek.add_argument('--filename', type=str, help="Save to file (optional)")
 
     da_subs.add_parser("efuse", parents=[base], help="Read efuses")
+    da_subs.add_parser("health", parents=[base], help="eMMC/UFS life cycle check")
     da_subs.add_parser("generatekeys", parents=[base], help="Generate keys")
     da_subs.add_parser("keyserver", parents=[base], help="Enable key server")
     da_meta = da_subs.add_parser("meta", parents=[base], help="MetaMode Tools")
