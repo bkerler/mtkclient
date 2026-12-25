@@ -678,6 +678,8 @@ ErrorCodes_XFlash = {
     0xc0030016: "Unsupported page size",
     0xc0030017: "EMI info length offset invalid",
     0xc0030018: "EMI info length invalid",
+    0xc003001c: "Storage life cycle warning",
+    0xc003001d: "Storage life cycle exceeded",
     0xc0040001: "Unsupported operation",
     0xc0040002: "Thread error",
     0xc0040003: "Checksum error",
