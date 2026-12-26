@@ -1400,7 +1400,7 @@ class DaHandler(metaclass=LogBase):
             subcmd = args.subcmd
             if subcmd is None:
                 print(
-                    "Available da cmds are: [peek, poke, generatekeys, seccfg, rpmb, meta, memdump, efuse, dumpbrom, vbmeta]")
+                    "Available da cmds are: [peek, poke, generatekeys, seccfg, rpmb, meta, memdump, efuse, dumpbrom, vbmeta, health]")
                 return
             if subcmd == "peek":
                 addr = getint(args.address)
@@ -1605,6 +1605,9 @@ class DaHandler(metaclass=LogBase):
                 elif rpmb_subcmd == "a":
                     rpmbkey = args.rpmbkey
                     mtk.daloader.auth_rpmb(rpmbkey)
+
+            elif subcmd == "health":
+                mtk.daloader.storage_health()
 
             elif subcmd == "meta":
                 metamode = args.metamode

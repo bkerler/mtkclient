@@ -438,6 +438,66 @@ class DAloader(metaclass=LogBase):
         elif self.flashmode == DAmodes.XML:
             return self.xmlft.readfuses()
 
+    def storage_health(self):
+        available, _, _ = self.storage_health_report()
+        return available
+
+    def storage_health_report(self):
+        if self.flashmode == DAmodes.XFLASH:
+            code = self.da.get_da_stor_life_check()
+            if code is None:
+                message = "This DA does not support the storage life cycle check."
+                self.error(message)
+                return False, message, True
+            if code >> 24 == 0x5A:
+                pre_eol, life_a, life_b = code & 0xFF, (code >> 8) & 0xFF, (code >> 16) & 0xFF
+                report = self.print_emmc_health(pre_eol, life_a, life_b)
+                warning = pre_eol in (2, 3) or life_a >= 10 or life_b >= 10
+                return True, report, warning
+            elif code == 0:
+                message = "Storage life cycle check: OK"
+                self.info(message)
+                return True, message, False
+            else:
+                message = f"Storage life cycle check: NOT OK ({self.da.eh.status(code)})"
+                self.warning(message)
+                return True, message, True
+        if self.flashmode == DAmodes.XML:
+            passed = self.da.check_lifecycle()
+            if passed is None:
+                message = "This DA does not support the storage life cycle check."
+                self.error(message)
+                return False, message, True
+            if passed:
+                message = "Storage life cycle check: OK"
+                self.info(message)
+            else:
+                message = "Storage life cycle check: NOT OK"
+                self.warning(message)
+            return True, message, not passed
+        message = "Storage life cycle check is not available in legacy DA mode."
+        self.error(message)
+        return False, message, True
+
+    def format_emmc_health(self, pre_eol: int, life_a: int, life_b: int):
+        eol_names = {1: "Normal", 2: "Warning (80% of reserved blocks used)", 3: "Urgent"}
+        lines = [f"Pre EOL info:     {hex(pre_eol)} - {eol_names.get(pre_eol, 'Not defined')}"]
+        for name, value in (("A", life_a), ("B", life_b)):
+            if 1 <= value <= 10:
+                text = f"{(value - 1) * 10}-{value * 10}% of life used"
+            elif value == 11:
+                text = "Exceeded estimated life"
+            else:
+                text = "Not defined"
+            lines.append(f"Life time est {name}:  {hex(value)} - {text}")
+        return "\n".join(lines)
+
+    def print_emmc_health(self, pre_eol: int, life_a: int, life_b: int):
+        report = self.format_emmc_health(pre_eol, life_a, life_b)
+        for line in report.splitlines():
+            self.info(line)
+        return report
+
     def is_patched(self):
         return self.da.patch
 

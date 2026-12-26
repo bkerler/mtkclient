@@ -993,7 +993,8 @@ class DAXML(metaclass=LogBase):
         return False
 
     def check_lifecycle(self):
-        self.send_command(self.cmd.cmd_emmc_control(function="LIFE-CYCLE-STATUS"), noack=True)
+        if self.send_command(self.cmd.cmd_emmc_control(function="LIFE-CYCLE-STATUS"), noack=True) is not True:
+            return None
         cmd, result = self.get_command_result()
         if not isinstance(result, UpFile):
             if cmd == 'CMD:END':
