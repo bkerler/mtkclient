@@ -1041,22 +1041,30 @@ hwconfig = {
         dacode=0x6582,
         name="MT6582/MT6574/MT8382",
         loader="mt6582_payload.bin"),
-    0x6583: Chipconfig(  # var1
-        watchdog=0x10000000,  # fixme
+    0x6583: Chipconfig(
+        var1=0x7,
+        watchdog=0x10000000,
         uart=0x11006000,
         brom_payload_addr=0x100A00,
         da_payload_addr=0x12001000,
-        pl_payload_addr=0x80001000,  #
+        pl_payload_addr=0x80001000,
         gcpu_base=0x10210000,
         sej_base=0x1000A000,
         # no dxcc
         # blacklist
         cqdma_base=0x10212000,  # This chip might not support cqdma
         ap_dma_mem=0x11000000 + 0x320,  # AP_DMA_I2C_0_RX_MEM_ADDR
+        send_ptr=(0x22004641, 0xae9c),
+        ctrl_buffer=0x1033bc,
+        cmd_handler=0xb927,
+        brom_register_access = (0xae0e, 0xaf28),
+        # efuse_addr
+        meid_addr=0x103404,
         misc_lock=0x10002050,
         damode=DAmodes.LEGACY,
         dacode=0x6583,
-        name="MT6583/6589"),
+        name="MT6583/6589",
+        loader="mt6583_payload.bin"),
     0x6592: Chipconfig(
         var1=0xA,  # confirmed
         watchdog=0x10007000,
