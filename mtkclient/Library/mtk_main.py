@@ -307,7 +307,7 @@ class Main(metaclass=LogBase):
                             time.sleep(2)
                             config = MtkConfig(loglevel=self.__logger.level, gui=mtk.config.gui,
                                                guiprogress=mtk.config.guiprogress)
-                            config.usb_path = mtk.config.usb_path
+                            config.usb_path = getattr(mtk.config, "usb_path", None)
                             mtk = Mtk(loglevel=self.__logger.level, config=config,
                                       serialportname=mtk.port.serialportname)
                             res = mtk.preloader.init()
@@ -436,9 +436,12 @@ class Main(metaclass=LogBase):
             # The whole batch shares one connection. Validate every command first.
             commands = []
             for line in lines:
-                args = parser.parse_args(line.split())
-                if hasattr(args, "usb_path") or hasattr(args, "serialport"):
-                    parser.error(f"Specify --usb-path or --serialport before {cmd} to select one device for the batch")
+                # Preserve the original batch syntax, including empty fields.
+                args = parser.parse_args(line.split(" "))
+                if hasattr(args, "usb_path"):
+                    parser.error(f"Specify --usb-path before {cmd} to select one device for the batch")
+                if config.usb_path is not None and hasattr(args, "serialport"):
+                    parser.error("--usb-path cannot be used with --serialport")
                 commands.append(args)
 
             da_handler = DaHandler(mtk, loglevel)

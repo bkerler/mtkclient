@@ -32,7 +32,7 @@ class Port(metaclass=LogBase):
             self.cdc.setportname(serialportname)
         else:
             self.cdc = UsbClass(portconfig=portconfig, loglevel=loglevel, devclass=10,
-                                usb_path=self.config.usb_path)
+                                usb_path=getattr(self.config, "usb_path", None))
         self.usbread = self.cdc.usbread
         self.usbwrite = self.cdc.usbwrite
         self.close = self.cdc.close

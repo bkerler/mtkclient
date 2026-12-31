@@ -9,7 +9,8 @@ from unittest.mock import Mock, patch
 import mtk
 from mtkclient.Library.Connection.usblib import UsbClass
 from mtkclient.Library.DA.mtk_da_handler import DaHandler
-from mtkclient.Library.settings import HwParam
+from mtkclient.Library.Port import Port
+from mtkclient.Library.settings import HwParam, state_file
 from mtkclient.config.mtk_config import MtkConfig
 from mtkclient.config.usb_ids import default_ids
 
@@ -28,6 +29,9 @@ class UsbPathTest(unittest.TestCase):
                 self.assertEqual(device.port.cdc.usb_path, "1-2.3")
                 self.assertEqual(device.config.usb_path, "1-2.3")
                 handler.reset_mock()
+
+    def test_standalone_parser_keeps_serialport_default(self):
+        self.assertIsNone(mtk.create_base_parser().parse_args([]).serialport)
 
     def test_bad_or_conflicting_selector(self):
         for args in (["printgpt", "--usb-path", "1-2.*"],
@@ -66,6 +70,46 @@ class UsbPathTest(unittest.TestCase):
                 self.assertEqual(da.connect.call_args.args[0].port.cdc.usb_path, "1-2.2")
                 self.assertEqual([c.args[1] for c in da.handle_da_cmds.call_args_list], ["printgpt", "reset"])
                 handler.reset_mock()
+
+    @patch("usb.backend.libusb1.get_backend", return_value=None)
+    @patch("mtkclient.Library.mtk_main.DaHandler")
+    def test_batch_does_not_normalize_whitespace(self, handler, _backend):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "commands.txt"
+            script.write_text("printgpt\n  w boot boot.img\n")
+            for args in (["multi", "printgpt; e userdata"], ["multi", "w boot  boot.img"],
+                         ["multi", "w boot boot.img "], ["script", str(script)]):
+                with patch("sys.argv", ["mtk.py"] + args), contextlib.redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as error:
+                        mtk.main()
+                    self.assertEqual(error.exception.code, 2)
+                    handler.return_value.connect.assert_not_called()
+                    handler.return_value.handle_da_cmds.assert_not_called()
+
+    @patch("usb.backend.libusb1.get_backend", return_value=None)
+    @patch("mtkclient.Library.mtk_main.DaHandler")
+    def test_legacy_batch_serial_options(self, handler, _backend):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "commands.txt"
+            script.write_text("printgpt --serialport COM3\nreset\n")
+            for args, port in ((["multi", "printgpt --serialport;reset"], None),
+                               (["script", str(script)], None),
+                               (["--serialport", "COM3", "script", str(script)], "COM3")):
+                with patch("sys.argv", ["mtk.py"] + args):
+                    mtk.main()
+                da = handler.return_value
+                da.connect.assert_called_once()
+                self.assertEqual(da.connect.call_args.args[0].serialportname, port)
+                self.assertEqual([c.args[1] for c in da.handle_da_cmds.call_args_list], ["printgpt", "reset"])
+                handler.reset_mock()
+
+    @patch("usb.backend.libusb1.get_backend", return_value=None)
+    def test_external_config_without_usb_path(self, _backend):
+        config = SimpleNamespace(gui=None)
+        self.assertEqual(HwParam(config, None, path="").paramfile, "hwparam.json")
+        self.assertEqual(state_file(config), ".state")
+        port = Port(SimpleNamespace(config=config), default_ids)
+        self.assertIsNone(port.cdc.usb_path)
 
     def test_wl_excludes_session_files_from_all_ports(self):
         loader = Mock()
@@ -120,7 +164,7 @@ class UsbPathTest(unittest.TestCase):
         for path, suffix in ((None, ""), ("1-2.2", "-1-2.2"), ("1-2.3", "-1-2.3")):
             config.usb_path = path
             hw = HwParam(config, None, path="")
-            self.assertEqual(config.state_file, ".state" + suffix)
+            self.assertEqual(state_file(config), ".state" + suffix)
             self.assertEqual(hw.paramfile, "hwparam" + suffix + ".json")
 
 

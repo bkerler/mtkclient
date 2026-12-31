@@ -8,6 +8,15 @@ USB_PATH = re.compile(r"[1-9][0-9]*-[1-9][0-9]*(?:\.[1-9][0-9]*)*")
 SESSION_FILE = re.compile(rf"\.state(?:-{USB_PATH.pattern})?|hwparam(?:-{USB_PATH.pattern})?\.json")
 
 
+def session_suffix(config):
+    path = getattr(config, "usb_path", None)
+    return f"-{path}" if path else ""
+
+
+def state_file(config):
+    return os.path.join(config.hwparam_path, ".state" + session_suffix(config))
+
+
 class HwParam:
     paramsetting = None
     hwcode = None
@@ -15,7 +24,7 @@ class HwParam:
 
     def __init__(self, config, meid: str, path: str = "logs"):
         self.config = config
-        self.paramfile = f"hwparam-{config.usb_path}.json" if config.usb_path else "hwparam.json"
+        self.paramfile = f"hwparam{session_suffix(config)}.json"
         self.config.hwparam_path = path
         self.appid = b""
         if isinstance(meid, bytearray) or isinstance(meid, bytes):

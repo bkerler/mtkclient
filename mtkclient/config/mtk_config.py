@@ -154,11 +154,6 @@ class MtkConfig(metaclass=LogBase):
                     self.set_socid(self.socid)
         return self.socid
 
-    @property
-    def state_file(self):
-        name = f".state-{self.usb_path}" if self.usb_path else ".state"
-        return os.path.join(self.hwparam_path, name)
-
     def set_hwparam_path(self, path):
         if path is not None:
             self.hwparam_path = path

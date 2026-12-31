@@ -10,7 +10,7 @@ from struct import unpack, pack
 from binascii import hexlify
 
 from mtkclient.Library.Auth.sla import generate_brom_sla_challenge
-from mtkclient.Library.settings import HwParam
+from mtkclient.Library.settings import HwParam, state_file
 from mtkclient.Library.gui_utils import LogBase, logsetup, progress
 from mtkclient.Library.error import ErrorHandler
 from mtkclient.config.brom_config import DAmodes
@@ -142,9 +142,9 @@ class Preloader(metaclass=LogBase):
     def init(self, display=True, directory: str = None):
         if directory:
             self.mtk.config.hwparam_path = directory
-        if os.path.exists(self.mtk.config.state_file):
+        if os.path.exists(state_file(self.mtk.config)):
             try:
-                os.remove(self.mtk.config.state_file)
+                os.remove(state_file(self.mtk.config))
             except OSError:
                 pass
         readsocid = self.config.readsocid

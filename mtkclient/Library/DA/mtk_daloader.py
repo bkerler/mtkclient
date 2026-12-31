@@ -19,7 +19,7 @@ from mtkclient.config.brom_config import DAmodes
 from mtkclient.Library.DA.xflash.extension.xflash import XFlashExt
 from mtkclient.Library.DA.legacy.extension.legacy import LegacyExt
 from mtkclient.Library.DA.xmlflash.extension.v6 import XmlFlashExt
-from mtkclient.Library.settings import HwParam
+from mtkclient.Library.settings import HwParam, state_file
 
 
 class DAloader(metaclass=LogBase):
@@ -85,7 +85,7 @@ class DAloader(metaclass=LogBase):
                     config["m_sdmmc_ua_size"] = self.daconfig.legacy_storage.sdc.m_sdmmc_ua_size
         if not os.path.exists(self.mtk.config.hwparam_path):
             os.mkdir(self.mtk.config.hwparam_path)
-        open(self.mtk.config.state_file, "w").write(json.dumps(config))
+        open(state_file(self.mtk.config), "w").write(json.dumps(config))
 
     def compute_hash_pos(self, da1, da2, da1sig_len, da2sig_len, v6):
         hashlen = len(da2) - da2sig_len
@@ -162,8 +162,8 @@ class DAloader(metaclass=LogBase):
         return da1
 
     def reinit(self):
-        if os.path.exists(self.mtk.config.state_file):
-            config = json.loads(open(self.mtk.config.state_file, "r").read())
+        if os.path.exists(state_file(self.mtk.config)):
+            config = json.loads(open(state_file(self.mtk.config), "r").read())
             self.config.hwcode = config["hwcode"]
             meid_val = None
             meid = self._get_state_bytes(config, "meid")

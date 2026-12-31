@@ -58,14 +58,14 @@ def usb_path(value):
     return value
 
 
-def add_connection_group(parser):
+def add_connection_group(parser, serialport_default=None):
     g = parser.add_argument_group("Connection & Interface")
     g.add_argument('--vid', type=str)
     g.add_argument('--pid', type=str)
     # The subparser must not overwrite a selector supplied before the command.
     g.add_argument('--usb-path', type=usb_path, default=argparse.SUPPRESS,
                    help='Only connect to this physical USB path, e.g. 1-2.3')
-    g.add_argument('--serialport', nargs='?', const='DETECT', default=argparse.SUPPRESS,
+    g.add_argument('--serialport', nargs='?', const='DETECT', default=serialport_default,
                    help='Use serial port (can be DETECT)')
     g.add_argument('--noreconnect', action='store_true')
     g.add_argument('--stock', action='store_true', help='use stock da')
@@ -115,12 +115,12 @@ def add_gpt_group(parser):
 
 # ================== Base Parser ==================
 
-def create_base_parser():
+def create_base_parser(*, serialport_default=None):
     parser = argparse.ArgumentParser(
         description=INFO,
         add_help=False
     )
-    add_connection_group(parser)
+    add_connection_group(parser, serialport_default)
     add_auth_group(parser)
     add_debug_group(parser)
     add_exploit_group(parser)
@@ -139,7 +139,7 @@ def add_common_flash_cmd(subparsers, name, title, parent_parser):
 
 
 def main():
-    base = create_base_parser()
+    base = create_base_parser(serialport_default=argparse.SUPPRESS)
 
     parser = argparse.ArgumentParser(
         description=INFO,
