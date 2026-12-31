@@ -85,7 +85,7 @@ class DAloader(metaclass=LogBase):
                     config["m_sdmmc_ua_size"] = self.daconfig.legacy_storage.sdc.m_sdmmc_ua_size
         if not os.path.exists(self.mtk.config.hwparam_path):
             os.mkdir(self.mtk.config.hwparam_path)
-        open(os.path.join(self.mtk.config.hwparam_path, ".state"), "w").write(json.dumps(config))
+        open(self.mtk.config.state_file, "w").write(json.dumps(config))
 
     def compute_hash_pos(self, da1, da2, da1sig_len, da2sig_len, v6):
         hashlen = len(da2) - da2sig_len
@@ -162,8 +162,8 @@ class DAloader(metaclass=LogBase):
         return da1
 
     def reinit(self):
-        if os.path.exists(os.path.join(self.mtk.config.hwparam_path, ".state")):
-            config = json.loads(open(os.path.join(self.mtk.config.hwparam_path, ".state"), "r").read())
+        if os.path.exists(self.mtk.config.state_file):
+            config = json.loads(open(self.mtk.config.state_file, "r").read())
             self.config.hwcode = config["hwcode"]
             meid_val = None
             meid = self._get_state_bytes(config, "meid")

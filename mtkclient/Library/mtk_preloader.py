@@ -142,9 +142,9 @@ class Preloader(metaclass=LogBase):
     def init(self, display=True, directory: str = None):
         if directory:
             self.mtk.config.hwparam_path = directory
-        if os.path.exists(os.path.join(self.mtk.config.hwparam_path, ".state")):
+        if os.path.exists(self.mtk.config.state_file):
             try:
-                os.remove(os.path.join(self.mtk.config.hwparam_path, ".state"))
+                os.remove(self.mtk.config.state_file)
             except OSError:
                 pass
         readsocid = self.config.readsocid

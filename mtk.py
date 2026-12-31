@@ -8,6 +8,7 @@ import os
 import sys
 
 from mtkclient.Library.mtk_main import Main, metamodes
+from mtkclient.Library.settings import USB_PATH
 
 INFO = "MTK Flash/Exploit Client V2.1.4 (c) B.Kerler 2018-2026"
 
@@ -51,11 +52,20 @@ CMDS_HELP = {
 
 # ================== Argument Groups ==================
 
+def usb_path(value):
+    if not USB_PATH.fullmatch(value):
+        raise argparse.ArgumentTypeError("expected BUS-PORT[.PORT...], e.g. 1-2.3")
+    return value
+
+
 def add_connection_group(parser):
     g = parser.add_argument_group("Connection & Interface")
     g.add_argument('--vid', type=str)
     g.add_argument('--pid', type=str)
-    g.add_argument('--serialport', nargs='?', const='DETECT', default=None,
+    # The subparser must not overwrite a selector supplied before the command.
+    g.add_argument('--usb-path', type=usb_path, default=argparse.SUPPRESS,
+                   help='Only connect to this physical USB path, e.g. 1-2.3')
+    g.add_argument('--serialport', nargs='?', const='DETECT', default=argparse.SUPPRESS,
                    help='Use serial port (can be DETECT)')
     g.add_argument('--noreconnect', action='store_true')
     g.add_argument('--stock', action='store_true', help='use stock da')
@@ -329,6 +339,8 @@ def main():
     # ─── Parse & Run ─────────────────────────────────────────────────────
 
     args = parser.parse_args()
+    if hasattr(args, 'usb_path') and hasattr(args, 'serialport'):
+        parser.error('--usb-path cannot be used with --serialport')
 
     if not args.cmd:
         parser.print_help()

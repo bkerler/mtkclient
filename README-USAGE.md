@@ -1,5 +1,21 @@
 ## Usage
 
+### Select a physical USB port
+
+On Linux, find each phone's path after `usb:` in `adb devices -l` while Android
+is running. Start one process per port and keep each phone on that port.
+
+```shell
+python mtk.py printgpt --usb-path 1-2.2 &
+python mtk.py printgpt --usb-path 1-2.3 &
+wait
+```
+
+Each process waits for its selected port across reconnects and keeps separate
+session files. Use separate directories for dumps and debug logs. For `multi`
+or `script`, put `--usb-path` before the command. It cannot be combined with
+`--serialport`.
+
 ### Using MTKTools via the graphical user interface:
 For the 'basics' you can use the GUI interface. This supports dumping partitions or the full flash for now. Run the following command:
 ```shell

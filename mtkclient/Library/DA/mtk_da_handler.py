@@ -11,6 +11,7 @@ from mtkclient.Library.utils import getint, find_binary
 from mtkclient.Library.gui_utils import LogBase, logsetup, progress
 from mtkclient.config.payloads import PathConfig
 from mtkclient.Library.error import ErrorHandler
+from mtkclient.Library.settings import SESSION_FILE
 from mtkclient.config.brom_config import Efuse, DAmodes
 from mtkclient.Library.Filesystem.mtkdafs import MtkDaFS
 
@@ -128,7 +129,7 @@ class DaHandler(metaclass=LogBase):
                 mtk.preloader.init()
             if directory:
                 self.mtk.config.hwparam_path = directory
-            if mtk.port.cdc.connected and os.path.exists(os.path.join(mtk.config.hwparam_path, ".state")):
+            if mtk.port.cdc.connected and os.path.exists(mtk.config.state_file):
                 mtk.daloader.reinit()
                 mtk.reinited = True
                 return mtk
@@ -591,6 +592,8 @@ class DaHandler(metaclass=LogBase):
         filenames = []
         for dirName, subdirList, fileList in os.walk(directory):
             for fname in fileList:
+                if SESSION_FILE.fullmatch(fname):
+                    continue
                 filenames.append(os.path.join(dirName, fname))
 
         if parttype == "user" or parttype is None:
@@ -1392,8 +1395,8 @@ class DaHandler(metaclass=LogBase):
                 self.close()
             self.da_ess(sector=sector, parttype=parttype, sectors=sectors)
         elif cmd == "reset":
-            if os.path.exists(os.path.join(self.mtk.config.hwparam_path, ".state")):
-                os.remove(os.path.join(self.mtk.config.hwparam_path, ".state"))
+            if os.path.exists(self.mtk.config.state_file):
+                os.remove(self.mtk.config.state_file)
             mtk.daloader.shutdown(bootmode=0)
             print("Reset command was sent. Disconnect usb cable to power off.")
         elif cmd == "da":

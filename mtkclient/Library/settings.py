@@ -1,6 +1,11 @@
 import json
 import os.path
+import re
 from binascii import hexlify
+
+
+USB_PATH = re.compile(r"[1-9][0-9]*-[1-9][0-9]*(?:\.[1-9][0-9]*)*")
+SESSION_FILE = re.compile(rf"\.state(?:-{USB_PATH.pattern})?|hwparam(?:-{USB_PATH.pattern})?\.json")
 
 
 class HwParam:
@@ -10,7 +15,7 @@ class HwParam:
 
     def __init__(self, config, meid: str, path: str = "logs"):
         self.config = config
-        self.paramfile = "hwparam.json"
+        self.paramfile = f"hwparam-{config.usb_path}.json" if config.usb_path else "hwparam.json"
         self.config.hwparam_path = path
         self.appid = b""
         if isinstance(meid, bytearray) or isinstance(meid, bytes):

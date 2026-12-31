@@ -307,6 +307,7 @@ class Main(metaclass=LogBase):
                             time.sleep(2)
                             config = MtkConfig(loglevel=self.__logger.level, gui=mtk.config.gui,
                                                guiprogress=mtk.config.guiprogress)
+                            config.usb_path = mtk.config.usb_path
                             mtk = Mtk(loglevel=self.__logger.level, config=config,
                                       serialportname=mtk.port.serialportname)
                             res = mtk.preloader.init()
@@ -369,13 +370,10 @@ class Main(metaclass=LogBase):
         except Exception:
             pass
         config = MtkConfig(loglevel=loglevel, gui=None, guiprogress=None)
+        config.usb_path = getattr(self.args, "usb_path", None)
         ArgHandler(self.args, config)
         self.eh = ErrorHandler()
-        serialport = None
-        try:
-            serialport = self.args.serialport
-        except Exception:
-            pass
+        serialport = getattr(self.args, "serialport", None)
         try:
             disable_internal_flash = self.args.disable_internal_flash
             config.internal_flash = not disable_internal_flash
@@ -425,46 +423,36 @@ class Main(metaclass=LogBase):
                     info += f"\t{infodev}: {sinfo}\n"
                 print(info)
             exit(0)
-        elif cmd == "script":
-            if not os.path.exists(self.args.script):
-                self.error("Couldn't find script: " + self.args.script)
-                self.close()
-                return
-            commands = open(self.args.script, "r").read().splitlines()
+        elif cmd in ("script", "multi"):
+            if cmd == "script":
+                try:
+                    with open(self.args.script) as script:
+                        lines = script.read().splitlines()
+                except OSError as exc:
+                    parser.error(str(exc))
+            else:
+                lines = self.args.commands.split(";")
+
+            # The whole batch shares one connection. Validate every command first.
+            commands = []
+            for line in lines:
+                args = parser.parse_args(line.split())
+                if hasattr(args, "usb_path") or hasattr(args, "serialport"):
+                    parser.error(f"Specify --usb-path or --serialport before {cmd} to select one device for the batch")
+                commands.append(args)
+
             da_handler = DaHandler(mtk, loglevel)
             mtk = da_handler.connect(mtk, directory)
             if mtk is None:
                 return
             mtk = da_handler.configure_da(mtk)
-            if mtk is not None:
-                for rcmd in commands:
-                    self.args = parser.parse_args(rcmd.split(" "))
-                    ArgHandler(self.args, config)
-                    cmd = self.args.cmd
-                    da_handler.handle_da_cmds(mtk, cmd, self.args)
-                    sys.stdout.flush()
-                    sys.stderr.flush()
-            else:
-                self.close()
-        elif cmd == "multi":
-            # Split the commands in the multi argument
-            commands = self.args.commands.split(';')
-            da_handler = DaHandler(mtk, loglevel)
-            mtk = da_handler.connect(mtk, directory)
             if mtk is None:
-                self.close()
                 return
-            mtk = da_handler.configure_da(mtk)
-            if mtk is not None:
-                for rcmd in commands:
-                    self.args = parser.parse_args(rcmd.split(" "))
-                    ArgHandler(self.args, config)
-                    cmd = self.args.cmd
-                    da_handler.handle_da_cmds(mtk, cmd, self.args)
-                    sys.stdout.flush()
-                    sys.stderr.flush()
-            else:
-                self.close()
+            for args in commands:
+                ArgHandler(args, config)
+                da_handler.handle_da_cmds(mtk, args.cmd, args)
+                sys.stdout.flush()
+                sys.stderr.flush()
         elif cmd == "dumpbrom":
             if mtk.preloader.init():
                 rmtk = mtk.crasher()

@@ -111,8 +111,9 @@ class UsbClass(DeviceClass):
                 pass
             del windows_dir
 
-    def __init__(self, loglevel=logging.INFO, portconfig=None, devclass=-1):
+    def __init__(self, loglevel=logging.INFO, portconfig=None, devclass=-1, usb_path=None):
         super().__init__(loglevel, portconfig, devclass)
+        self.usb_path = usb_path
         self.load_windows_dll()
         self.connected = False
         self.timeout = 1000
@@ -186,9 +187,21 @@ class UsbClass(DeviceClass):
                 self.debug(pre + hexlify(data).decode('utf-8'))
         return data
 
+    def _matches_path(self, device):
+        ports = getattr(device, "port_numbers", None)
+        if not ports:
+            return False
+        return f"{device.bus}-" + ".".join(map(str, ports)) == self.usb_path
+
+    def _find(self, **kwargs):
+        # Apply the same selector on reconnect and on alternate backends.
+        if self.usb_path is not None:
+            kwargs["custom_match"] = self._matches_path
+        return usb.core.find(**kwargs)
+
     def get_interface_count(self):
         if self.vid is not None:
-            self.device = usb.core.find(idVendor=self.vid, idProduct=self.pid, backend=self.backend)
+            self.device = self._find(idVendor=self.vid, idProduct=self.pid, backend=self.backend)
             if self.device is None:
                 self.debug("Couldn't detect the device. Is it connected ?")
                 return False
@@ -332,6 +345,7 @@ class UsbClass(DeviceClass):
             self.close()
             self.connected = False
         self.device = None
+        self.configuration = None
         self.EP_OUT = None
         self.EP_IN = None
         def find_matching_device(devices):
@@ -340,13 +354,13 @@ class UsbClass(DeviceClass):
                     return dev
             return None
 
-        devices = usb.core.find(find_all=True, bDeviceClass=devclass, backend=self.backend)
+        devices = self._find(find_all=True, bDeviceClass=devclass, backend=self.backend)
         dev = find_matching_device(devices)
         if dev is None:
             # Some MTK preloader ports report device class 0x00 (class on interface
             # level) and are missed by the class-filtered scan; rescan unfiltered
             # since the portconfig VID/PID check above is the real gate.
-            devices = usb.core.find(find_all=True, backend=self.backend)
+            devices = self._find(find_all=True, backend=self.backend)
             dev = find_matching_device(devices)
         if dev is not None:
             self.device = dev
@@ -370,7 +384,7 @@ class UsbClass(DeviceClass):
                 backend = self._get_fallback_backend()
                 if backend is not None:
                     try:
-                        device = usb.core.find(idVendor=self.vid, idProduct=self.pid, backend=backend)
+                        device = self._find(idVendor=self.vid, idProduct=self.pid, backend=backend)
                         if device is not None:
                             try:
                                 device.set_configuration()
@@ -446,6 +460,8 @@ class UsbClass(DeviceClass):
                                                       custom_match=lambda xe:
                                                       usb.util.endpoint_direction(xe.bEndpointAddress) ==
                                                       usb.util.ENDPOINT_IN)
+            if self.usb_path:
+                self.info(f"Connected on USB path {self.usb_path}")
             self.connected = True
             return True
         print("Couldn't find CDC interface. Aborting.")
@@ -670,7 +686,7 @@ class UsbClass(DeviceClass):
             self.pid = pid
 
     def detectdevices(self):
-        dev = usb.core.find(find_all=True, backend=self.backend)
+        dev = self._find(find_all=True, backend=self.backend)
         ids = [self.DeviceClass(cfg.idVendor, cfg.idProduct) for cfg in dev]
         return ids
 
