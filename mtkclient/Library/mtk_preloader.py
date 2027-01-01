@@ -392,7 +392,7 @@ class Preloader(metaclass=LogBase):
             if self.echo(pack(">I", addr)):
                 ack = self.echo(pack(">I", dwords))
                 status = self.rword()
-                if ack and status <= 0xFF:
+                if ack and status is not None and status <= 0xFF:
                     if length == 32:
                         result = self.rdword(dwords, direct=direct)
                     else:
@@ -401,7 +401,7 @@ class Preloader(metaclass=LogBase):
                     if status2 <= 0xFF:
                         return result
                 else:
-                    self.error(self.eh.status(status))
+                    self.error("no response from device" if status is None else self.eh.status(status))
         return result
 
     def read32(self, addr, dwords=1) -> (list, int):
@@ -423,6 +423,9 @@ class Preloader(metaclass=LogBase):
             if self.echo(pack(">I", addr)):
                 ack = self.echo(pack(">I", len(values)))
                 status = self.rword()
+                if status is None:
+                    self.error(f"Error on da_write{length}, addr {hex(addr)}, no response from device")
+                    return False
                 if status > 0xFF:
                     self.error(f"Error on da_write{length}, addr {hex(addr)}, {self.eh.status(status)}")
                     return False
@@ -431,10 +434,11 @@ class Preloader(metaclass=LogBase):
                         if not self.echo(pack(packfmt, val)):
                             break
                     status2 = self.rword()
-                    if status2 <= 0xFF:
+                    if status2 is not None and status2 <= 0xFF:
                         return True
                     else:
-                        self.error(f"Error on da_write{length}, addr {hex(addr)}, {self.eh.status(status2)}")
+                        msg = "no response from device" if status2 is None else self.eh.status(status2)
+                        self.error(f"Error on da_write{length}, addr {hex(addr)}, {msg}")
             else:
                 self.error(f"Error on da_write{length}, addr {hex(addr)}, write address")
         else:
@@ -935,7 +939,11 @@ class Preloader(metaclass=LogBase):
             if res == self.Cmd.GET_BL_VER.value:
                 self.usbwrite(self.Cmd.GET_ME_ID.value)  # 0xE1
                 if self.usbread(1) == self.Cmd.GET_ME_ID.value:
-                    length = unpack(">I", self.usbread(4))[0]
+                    lenbytes = self.usbread(4)
+                    if lenbytes == b'':
+                        self.error("Error on get_meid: no response from device")
+                        return None
+                    length = unpack(">I", lenbytes)[0]
                     self.mtk.config.meid = self.usbread(length)
                     status = unpack("<H", self.usbread(2))[0]
                     if status == 0:
@@ -946,7 +954,11 @@ class Preloader(metaclass=LogBase):
             elif int.from_bytes(res, 'little') > 2:
                 self.usbwrite(self.Cmd.GET_ME_ID.value)
                 if self.usbread(1) == self.Cmd.GET_ME_ID.value:
-                    length = unpack(">I", self.usbread(4))[0]
+                    lenbytes = self.usbread(4)
+                    if lenbytes == b'':
+                        self.error("Error on get_meid: no response from device")
+                        return None
+                    length = unpack(">I", lenbytes)[0]
                     self.mtk.config.meid = self.usbread(length)
                     status = unpack("<H", self.usbread(2))[0]
                     self.config.is_brom = False
