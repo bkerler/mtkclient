@@ -392,7 +392,7 @@ class Preloader(metaclass=LogBase):
             if self.echo(pack(">I", addr)):
                 ack = self.echo(pack(">I", dwords))
                 status = self.rword()
-                if ack and status <= 0xFF:
+                if ack and status is not None and status <= 0xFF:
                     if length == 32:
                         result = self.rdword(dwords, direct=direct)
                     else:
@@ -401,7 +401,7 @@ class Preloader(metaclass=LogBase):
                     if status2 <= 0xFF:
                         return result
                 else:
-                    self.error(self.eh.status(status))
+                    self.error("no response from device" if status is None else self.eh.status(status))
         return result
 
     def read32(self, addr, dwords=1) -> (list, int):
@@ -423,6 +423,9 @@ class Preloader(metaclass=LogBase):
             if self.echo(pack(">I", addr)):
                 ack = self.echo(pack(">I", len(values)))
                 status = self.rword()
+                if status is None:
+                    self.error(f"Error on da_write{length}, addr {hex(addr)}, no response from device")
+                    return False
                 if status > 0xFF:
                     self.error(f"Error on da_write{length}, addr {hex(addr)}, {self.eh.status(status)}")
                     return False
@@ -431,10 +434,11 @@ class Preloader(metaclass=LogBase):
                         if not self.echo(pack(packfmt, val)):
                             break
                     status2 = self.rword()
-                    if status2 <= 0xFF:
+                    if status2 is not None and status2 <= 0xFF:
                         return True
                     else:
-                        self.error(f"Error on da_write{length}, addr {hex(addr)}, {self.eh.status(status2)}")
+                        msg = "no response from device" if status2 is None else self.eh.status(status2)
+                        self.error(f"Error on da_write{length}, addr {hex(addr)}, {msg}")
             else:
                 self.error(f"Error on da_write{length}, addr {hex(addr)}, write address")
         else:
